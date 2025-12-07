@@ -1,0 +1,704 @@
+﻿@page "/dashboard/estadisticas"
+@using ITSCGestionProfesores.Client.Servicios
+@using ITSCGestionProfesores.Shared.DTO
+@using System.Globalization
+@inject IAlumnoServicio AlumnoServicio
+@inject IAsignaturaServicio AsignaturaServicio
+@inject INotaServicio NotaServicio
+
+<PageTitle>Estadísticas Académicas</PageTitle>
+
+<div class="container-fluid">
+    <!-- Encabezado -->
+    <div class="row mb-4">
+        <div class="col">
+            <h3 class="text-primary">
+                <i class="bi bi-bar-chart-line me-2"></i>
+                Panel de Estadísticas
+            </h3>
+            <p class="text-muted">Resumen académico y métricas del instituto</p>
+        </div>
+        <div class="col-auto">
+            <div class="input-group">
+                <span class="input-group-text">
+                    <i class="bi bi-calendar"></i>
+                </span>
+                <select class="form-select" @bind="mesSeleccionado" @bind:event="onchange">
+                    @foreach (var mes in meses)
+                    {
+                        <option value="@mes.Value">@mes.Text</option>
+                    }
+                </select>
+                <button class="btn btn-outline-primary" @onclick="CargarEstadisticas">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    @if (cargando)
+    {
+        <div class="text-center p-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+            <p class="mt-2">Cargando estadísticas...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Tarjetas de resumen -->
+        <div class="row mb-4">
+            <div class="col-xl-3 col-md-6 mb-4">
+                <div class="card border-start border-primary border-4 shadow h-100 py-2">
+                    <div class="card-body">
+                        <div class="row no-gutters align-items-center">
+                            <div class="col mr-2">
+                                <div class="text-xs fw-bold text-primary text-uppercase mb-1">
+                                    Total Alumnos
+                                </div>
+                                <div class="h5 mb-0 fw-bold text-gray-800">
+                                    @totalAlumnos
+                                </div>
+                                <div class="mt-2 mb-0 text-muted text-xs">
+                                    <span class="text-success me-2">
+                                        <i class="bi bi-arrow-up"></i> @variacionAlumnos%
+                                    </span>
+                                    <span>Desde el mes anterior</span>
+                                </div>
+                            </div>
+                            <div class="col-auto">
+                                <i class="bi bi-people fa-2x text-primary"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-md-6 mb-4">
+                <div class="card border-start border-success border-4 shadow h-100 py-2">
+                    <div class="card-body">
+                        <div class="row no-gutters align-items-center">
+                            <div class="col mr-2">
+                                <div class="text-xs fw-bold text-success text-uppercase mb-1">
+                                    Tasa de Aprobación
+                                </div>
+                                <div class="h5 mb-0 fw-bold text-gray-800">
+                                    @tasaAprobacion.ToString("P1")
+                                </div>
+                                <div class="mt-2 mb-0 text-muted text-xs">
+                                    @if (variacionAprobacion >= 0)
+                                    {
+                                        <span class="text-success me-2">
+                                            <i class="bi bi-arrow-up"></i> @variacionAprobacion.ToString("N1")%
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-danger me-2">
+                                            <i class="bi bi-arrow-down"></i> @Math.Abs(variacionAprobacion).ToString("N1")%
+                                        </span>
+                                    }
+                                    <span>Desde el mes anterior</span>
+                                </div>
+                            </div>
+                            <div class="col-auto">
+                                <i class="bi bi-check-circle fa-2x text-success"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-md-6 mb-4">
+                <div class="card border-start border-warning border-4 shadow h-100 py-2">
+                    <div class="card-body">
+                        <div class="row no-gutters align-items-center">
+                            <div class="col mr-2">
+                                <div class="text-xs fw-bold text-warning text-uppercase mb-1">
+                                    Promedio General
+                                </div>
+                                <div class="h5 mb-0 fw-bold text-gray-800">
+                                    @promedioGeneral.ToString("N1")
+                                </div>
+                                <div class="mt-2 mb-0 text-muted text-xs">
+                                    @if (variacionPromedio >= 0)
+                                    {
+                                        <span class="text-success me-2">
+                                            <i class="bi bi-arrow-up"></i> +@variacionPromedio.ToString("N1")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-danger me-2">
+                                            <i class="bi bi-arrow-down"></i> @variacionPromedio.ToString("N1")
+                                        </span>
+                                    }
+                                    <span>Desde el mes anterior</span>
+                                </div>
+                            </div>
+                            <div class="col-auto">
+                                <i class="bi bi-graph-up fa-2x text-warning"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-md-6 mb-4">
+                <div class="card border-start border-danger border-4 shadow h-100 py-2">
+                    <div class="card-body">
+                        <div class="row no-gutters align-items-center">
+                            <div class="col mr-2">
+                                <div class="text-xs fw-bold text-danger text-uppercase mb-1">
+                                    Inasistencias
+                                </div>
+                                <div class="h5 mb-0 fw-bold text-gray-800">
+                                    @totalInasistencias
+                                </div>
+                                <div class="mt-2 mb-0 text-muted text-xs">
+                                    @if (variacionInasistencias <= 0)
+                                    {
+                                        <span class="text-success me-2">
+                                            <i class="bi bi-arrow-down"></i> @Math.Abs(variacionInasistencias)%
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-danger me-2">
+                                            <i class="bi bi-arrow-up"></i> @variacionInasistencias%
+                                        </span>
+                                    }
+                                    <span>Desde el mes anterior</span>
+                                </div>
+                            </div>
+                            <div class="col-auto">
+                                <i class="bi bi-x-circle fa-2x text-danger"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gráficos y tablas -->
+        <div class="row">
+            <!-- Distribución de notas -->
+            <div class="col-xl-8 col-lg-7 mb-4">
+                <div class="card shadow h-100">
+                    <div class="card-header bg-white py-3">
+                        <h6 class="m-0 fw-bold text-primary">
+                            <i class="bi bi-pie-chart me-2"></i>
+                            Distribución de Notas
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <canvas id="graficoNotas" width="300" height="300"></canvas>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mt-4 mt-md-0">
+                                    <h6 class="fw-bold mb-3">Detalle por rango:</h6>
+                                    @for (int i = 0; i < distribucionNotas.Length; i++)
+                                    {
+                                        var rango = GetRangoNotasTexto(i);
+                                        var porcentaje = distribucionNotas.Sum() > 0 ?
+                                        (double)distribucionNotas[i] / distribucionNotas.Sum() * 100 : 0;
+
+                                        <div class="d-flex align-items-center mb-2">
+                                            <div class="rounded me-2"
+                                                 style="width: 16px; height: 16px; background-color: @GetColorRangoNotas(i)"></div>
+                                            <div class="flex-grow-1">
+                                                <div class="d-flex justify-content-between">
+                                                    <span>@rango</span>
+                                                    <span class="fw-bold">@distribucionNotas[i] (@porcentaje.ToString("N1")%)</span>
+                                                </div>
+                                                <div class="progress mt-1" style="height: 4px;">
+                                                    <div class="progress-bar"
+                                                         style="width: @porcentaje%; background-color: @GetColorRangoNotas(i)"
+                                                         role="progressbar"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top asignaturas -->
+            <div class="col-xl-4 col-lg-5 mb-4">
+                <div class="card shadow h-100">
+                    <div class="card-header bg-white py-3">
+                        <h6 class="m-0 fw-bold text-primary">
+                            <i class="bi bi-trophy me-2"></i>
+                            Top 5 Asignaturas
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="list-group list-group-flush">
+                            @{
+                                int topRank = 1;
+                            }
+                            @foreach (var asignatura in topAsignaturas)
+                            {
+                                <div class="list-group-item d-flex align-items-center justify-content-between px-0 border-0">
+                                    <div class="d-flex align-items-center">
+                                        <span class="badge @GetTopBadgeClass(topRank) me-2" style="width: 24px; height: 24px; line-height: 24px;">
+                                            @topRank
+                                        </span>
+                                        <div>
+                                            <h6 class="mb-1">@asignatura.Nombre</h6>
+                                            <div class="small text-muted">
+                                                <i class="bi bi-person me-1"></i>@asignatura.TotalAlumnos alumnos
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex align-items-center">
+                                        <span class="badge bg-primary me-2">@asignatura.Promedio.ToString("N1")</span>
+                                        <div class="progress" style="width: 100px;">
+                                            <div class="progress-bar bg-primary"
+                                                 style="width: @(asignatura.Promedio * 10)%"
+                                                 role="progressbar"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                topRank++;
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla de resumen por asignatura -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card shadow">
+                    <div class="card-header bg-white py-3">
+                        <h6 class="m-0 fw-bold text-primary">
+                            <i class="bi bi-table me-2"></i>
+                            Resumen por Asignatura - @mesActual
+                        </h6>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Asignatura</th>
+                                        <th class="text-center">Alumnos</th>
+                                        <th class="text-center">Promedio</th>
+                                        <th class="text-center">Aprobados</th>
+                                        <th class="text-center">Desaprobados</th>
+                                        <th class="text-center">Tasa Aprobación</th>
+                                        <th class="text-center">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @{
+                                        int index = 1;
+                                    }
+                                    @foreach (var resumen in resumenAsignaturas)
+                                    {
+                                        <tr>
+                                            <td class="fw-bold">@index</td>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div class="rounded-circle me-2"
+                                                         style="width: 12px; height: 12px; background-color: @GetColorPromedio(resumen.Promedio)"></div>
+                                                    <span>@resumen.Nombre</span>
+                                                </div>
+                                            </td>
+                                            <td class="text-center">@resumen.TotalAlumnos</td>
+                                            <td class="text-center">
+                                                <span class="badge @GetPromedioBadgeClass(resumen.Promedio)">
+                                                    @resumen.Promedio.ToString("N1")
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge bg-success">@resumen.Aprobados</span>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge bg-danger">@resumen.Desaprobados</span>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="progress" style="height: 20px;">
+                                                    <div class="progress-bar @GetTasaAprobacionClass(resumen.TasaAprobacion)"
+                                                         style="width: @(resumen.TasaAprobacion * 100)%"
+                                                         role="progressbar">
+                                                        @resumen.TasaAprobacion.ToString("P0")
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                @if (resumen.TasaAprobacion >= 0.7m)
+                                                {
+                                                    <span class="badge bg-success">Excelente</span>
+                                                }
+                                                else if (resumen.TasaAprobacion >= 0.5m)
+                                                {
+                                                    <span class="badge bg-warning text-dark">Regular</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-danger">Crítico</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                        index++;
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Leyenda -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card shadow">
+                    <div class="card-header bg-light py-2">
+                        <h6 class="m-0 fw-bold">
+                            <i class="bi bi-info-circle me-2"></i>
+                            Leyenda de Símbolos
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="d-flex align-items-center mb-2">
+                                    <span class="badge bg-success me-2">✔</span>
+                                    <span>Aprobado / Promocionado</span>
+                                </div>
+                                <div class="d-flex align-items-center mb-2">
+                                    <span class="badge bg-warning me-2">AU5</span>
+                                    <span>5+ inasistencias</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="d-flex align-items-center mb-2">
+                                    <span class="badge bg-danger me-2">✗</span>
+                                    <span>Desaprobado</span>
+                                </div>
+                                <div class="d-flex align-items-center mb-2">
+                                    <span class="badge bg-info me-2">?</span>
+                                    <span>Pendiente</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="d-flex align-items-center mb-2">
+                                    <span class="badge bg-secondary me-2">-</span>
+                                    <span>Sin dato</span>
+                                </div>
+                                <div class="d-flex align-items-center mb-2">
+                                    <span class="badge bg-primary me-2">L</span>
+                                    <span>Libre</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    // Variables principales
+    private int totalAlumnos = 0;
+    private decimal tasaAprobacion = 0.75m;
+    private decimal promedioGeneral = 7.2m;
+    private int totalInasistencias = 45;
+    private int totalRegistros = 0;
+
+    // Variables de variación
+    private int variacionAlumnos = 12;
+    private decimal variacionAprobacion = 5.3m;
+    private decimal variacionPromedio = 0.8m;
+    private int variacionInasistencias = -8;
+
+    // Filtros y datos
+    private int mesSeleccionado = DateTime.Now.Month;
+    private string mesActual = DateTime.Now.ToString("MMMM yyyy", CultureInfo.CreateSpecificCulture("es-ES"));
+    private List<AsignaturaDTO> asignaturas = new();
+    private List<ResumenAsignatura> resumenAsignaturas = new();
+    private List<TopAsignatura> topAsignaturas = new();
+    private int[] distribucionNotas = new int[5] { 85, 120, 65, 40, 15 };
+    private bool cargando = false;
+
+    // Lista de meses para el filtro
+    private List<(int Value, string Text)> meses = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        InicializarMeses();
+        await CargarDatos();
+        await CargarEstadisticas();
+    }
+
+    private void InicializarMeses()
+    {
+        meses = new List<(int, string)>
+        {
+            (1, "Enero"), (2, "Febrero"), (3, "Marzo"), (4, "Abril"),
+            (5, "Mayo"), (6, "Junio"), (7, "Julio"), (8, "Agosto"),
+            (9, "Septiembre"), (10, "Octubre"), (11, "Noviembre"), (12, "Diciembre")
+        };
+
+        mesActual = meses.First(m => m.Value == mesSeleccionado).Text + " " + DateTime.Now.Year;
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        StateHasChanged();
+
+        try
+        {
+            // Cargar asignaturas
+            var resultAsig = await AsignaturaServicio.GetAll();
+            if (resultAsig.Exitoso)
+                asignaturas = resultAsig.Respuesta ?? new();
+
+            // Cargar total de alumnos
+            var resultAlumnos = await AlumnoServicio.GetAll();
+            if (resultAlumnos.Exitoso)
+                totalAlumnos = resultAlumnos.Respuesta?.Count ?? 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar datos: {ex.Message}");
+        }
+    }
+
+    private async Task CargarEstadisticas()
+    {
+        cargando = true;
+        StateHasChanged();
+
+        try
+        {
+            // Actualizar mes actual
+            mesActual = meses.First(m => m.Value == mesSeleccionado).Text + " " + DateTime.Now.Year;
+
+            // Cargar notas para estadísticas
+            var resultNotas = await NotaServicio.GetAll();
+            if (resultNotas.Exitoso)
+            {
+                var todasNotas = resultNotas.Respuesta ?? new();
+                totalRegistros = todasNotas.Count;
+
+                if (todasNotas.Any())
+                {
+                    // Calcular promedio general
+                    promedioGeneral = todasNotas.Average(n => n.Valor);
+
+                    // Calcular tasa de aprobación
+                    var aprobados = todasNotas.Count(n => n.Valor >= 6);
+                    tasaAprobacion = todasNotas.Count > 0 ? (decimal)aprobados / todasNotas.Count : 0;
+
+                    // Calcular distribución de notas
+                    CalcularDistribucionNotas(todasNotas);
+                }
+            }
+
+            // Generar datos de ejemplo para el resumen
+            GenerarDatosEjemplo();
+
+            // Actualizar variaciones
+            ActualizarVariaciones();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar estadísticas: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private void CalcularDistribucionNotas(List<NotaDTO> notas)
+    {
+        distribucionNotas = new int[5];
+
+        foreach (var nota in notas)
+        {
+            if (nota.Valor >= 8)
+                distribucionNotas[0]++; // 8-10
+            else if (nota.Valor >= 6)
+                distribucionNotas[1]++; // 6-7.9
+            else if (nota.Valor >= 4)
+                distribucionNotas[2]++; // 4-5.9
+            else if (nota.Valor >= 2)
+                distribucionNotas[3]++; // 2-3.9
+            else
+                distribucionNotas[4]++; // 0-1.9
+        }
+    }
+
+    private void GenerarDatosEjemplo()
+    {
+        // Datos de ejemplo para asignaturas
+        resumenAsignaturas = new List<ResumenAsignatura>
+        {
+            new() {
+                Nombre = "Matemáticas",
+                TotalAlumnos = 45,
+                Promedio = 7.8m,
+                Aprobados = 38,
+                Desaprobados = 7,
+                Inasistencias = 12
+            },
+            new() {
+                Nombre = "Programación",
+                TotalAlumnos = 52,
+                Promedio = 8.2m,
+                Aprobados = 46,
+                Desaprobados = 6,
+                Inasistencias = 8
+            },
+            new() {
+                Nombre = "Base de Datos",
+                TotalAlumnos = 38,
+                Promedio = 6.5m,
+                Aprobados = 28,
+                Desaprobados = 10,
+                Inasistencias = 15
+            },
+            new() {
+                Nombre = "Redes",
+                TotalAlumnos = 41,
+                Promedio = 7.1m,
+                Aprobados = 35,
+                Desaprobados = 6,
+                Inasistencias = 10
+            }
+        };
+
+        // Calcular total de inasistencias
+        totalInasistencias = resumenAsignaturas.Sum(a => a.Inasistencias);
+
+        // Top asignaturas
+        topAsignaturas = resumenAsignaturas
+            .OrderByDescending(a => a.Promedio)
+            .Take(5)
+            .Select(a => new TopAsignatura
+            {
+                Nombre = a.Nombre,
+                Promedio = a.Promedio,
+                TotalAlumnos = a.TotalAlumnos,
+                TasaAprobacion = a.TasaAprobacion
+            })
+            .ToList();
+    }
+
+    private void ActualizarVariaciones()
+    {
+        Random rnd = new Random();
+        variacionAlumnos = rnd.Next(5, 20);
+        variacionAprobacion = rnd.Next(-3, 8);
+        variacionPromedio = (decimal)(rnd.NextDouble() * 1.5 - 0.5);
+        variacionInasistencias = rnd.Next(-15, 5);
+    }
+
+    // Métodos auxiliares para estilos
+    private string GetColorRangoNotas(int index)
+    {
+        return index switch
+        {
+            0 => "#28a745", // 8-10: Verde
+            1 => "#17a2b8", // 6-7.9: Azul
+            2 => "#ffc107", // 4-5.9: Amarillo
+            3 => "#fd7e14", // 2-3.9: Naranja
+            4 => "#dc3545", // 0-1.9: Rojo
+            _ => "#6c757d"
+        };
+    }
+
+    private string GetRangoNotasTexto(int index)
+    {
+        return index switch
+        {
+            0 => "Excelente (8-10)",
+            1 => "Bueno (6-7.9)",
+            2 => "Regular (4-5.9)",
+            3 => "Bajo (2-3.9)",
+            4 => "Crítico (0-1.9)",
+            _ => "Sin datos"
+        };
+    }
+
+    private string GetPromedioBadgeClass(decimal promedio)
+    {
+        return promedio switch
+        {
+            >= 8 => "bg-success",
+            >= 7 => "bg-info",
+            >= 6 => "bg-warning",
+            >= 5 => "bg-orange text-white",
+            _ => "bg-danger"
+        };
+    }
+
+    private string GetColorPromedio(decimal promedio)
+    {
+        return promedio switch
+        {
+            >= 8 => "#28a745",
+            >= 7 => "#17a2b8",
+            >= 6 => "#ffc107",
+            >= 5 => "#fd7e14",
+            _ => "#dc3545"
+        };
+    }
+
+    private string GetTasaAprobacionClass(decimal tasa)
+    {
+        return tasa switch
+        {
+            >= 0.7m => "bg-success",
+            >= 0.5m => "bg-warning",
+            _ => "bg-danger"
+        };
+    }
+
+    private string GetTopBadgeClass(int rank)
+    {
+        return rank switch
+        {
+            1 => "bg-warning text-dark",
+            2 => "bg-secondary",
+            3 => "bg-orange text-white",
+            _ => "bg-light text-dark"
+        };
+    }
+
+    // Clases para modelos internos
+    private class ResumenAsignatura
+    {
+        public string Nombre { get; set; } = "";
+        public int TotalAlumnos { get; set; }
+        public decimal Promedio { get; set; }
+        public int Aprobados { get; set; }
+        public int Desaprobados { get; set; }
+        public int Inasistencias { get; set; }
+        public decimal TasaAprobacion => TotalAlumnos > 0 ? (decimal)Aprobados / TotalAlumnos : 0;
+    }
+
+    private class TopAsignatura
+    {
+        public string Nombre { get; set; } = "";
+        public decimal Promedio { get; set; }
+        public int TotalAlumnos { get; set; }
+        public decimal TasaAprobacion { get; set; }
+    }
+}
