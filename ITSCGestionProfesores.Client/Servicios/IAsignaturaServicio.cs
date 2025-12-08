@@ -1,11 +1,12 @@
-﻿using ITSCGestionProfesores.Shared.DTO;
+﻿using ITSCGestionProfesores.Shared;
+using ITSCGestionProfesores.Shared.DTO;
 
-namespace ITSCGestionProfesores.Client.Servicios
+namespace ITSCGestionProfesores.Client.Services
 {
-    public interface IAsignaturaServicio : IServicioBase<AsignaturaDTO>
+    public interface IAsignaturaService
     {
-        Task<HttpRespuesta<AsignaturaDTO>> GetByCodigo(string codigo);
-        Task<HttpRespuesta<List<AsignaturaDTO>>> GetByProfesorId(int profesorId);
-        Task<HttpRespuesta<List<AsignaturaDTO>>> GetByCargaHoraria(int cargaHoraria);
+        Task<List<AsignaturaDTO>> GetAsignaturas();
+        Task<AsignaturaDTO> GetAsignatura(int id);
+        Task<List<AsignaturaDTO>> GetAsignaturasByProfesor(int profesorId);
     }
 }

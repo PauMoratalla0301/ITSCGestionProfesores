@@ -41,12 +41,13 @@ namespace ITSCGestionProfesores.BD.Data.Entity
         [Required(ErrorMessage = "El título base es obligatorio")]
         [MaxLength(60, ErrorMessage = "Máximo número de caracteres {1}")]
         public string TituloBase { get; set; } = string.Empty;
-
+        public string Apellido { get; set; }
+        public string Nombre { get; set; }
+        public DateTime FechaCreacion { get; set; } = DateTime.Now;
+        public DateTime? FechaModificacion { get; set; }
         // Relaciones
         public List<Inscripcion> Inscripciones { get; set; } = new List<Inscripcion>();
         public List<Asistencia> Asistencias { get; set; } = new List<Asistencia>();
         public List<Nota> Notas { get; set; } = new List<Nota>();
-        public string Apellido { get; set; }
-        public string Nombre { get; set; }
     }
 }

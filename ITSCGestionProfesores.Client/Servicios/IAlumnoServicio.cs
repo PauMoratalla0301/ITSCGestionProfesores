@@ -1,12 +1,16 @@
-﻿using ITSCGestionProfesores.Shared.DTO;
+﻿using ITSCGestionProfesores.Shared;
+using ITSCGestionProfesores.Shared.DTO;
 
-namespace ITSCGestionProfesores.Client.Servicios
+namespace ITSCGestionProfesores.Client.Services
 {
-    public interface IAlumnoServicio : IServicioBase<AlumnoDTO>
+    public interface IAlumnoService
     {
-        Task<HttpRespuesta<AlumnoDTO>> GetByUsuarioId(int usuarioId);
-        Task<HttpRespuesta<AlumnoDTO>> GetByCUIL(string cuil);
-        Task<HttpRespuesta<List<AlumnoDTO>>> GetByProvincia(string provincia);
-        Task<HttpRespuesta<List<AlumnoDTO>>> GetByPais(string pais);
+        Task<List<AlumnoDTO>> GetAlumnos();
+        Task<AlumnoDTO> GetAlumno(int id);
+        Task<ResponseDTO<AlumnoDTO>> CreateAlumno(AlumnoCreateDTO alumno);
+        Task<ResponseDTO<AlumnoDTO>> UpdateAlumno(int id, AlumnoUpdateDTO alumno);
+        Task<bool> DeleteAlumno(int id);
+        Task<List<AlumnoDTO>> GetAlumnosByAsignatura(int asignaturaId);
+        Task<List<AlumnoDTO>> SearchAlumnos(string searchTerm);
     }
 }

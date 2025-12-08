@@ -7,5 +7,7 @@ namespace ITSCGestionProfesores.Client.Servicios
         Task<HttpRespuesta<ProfesorDTO>> GetByUsuarioId(int usuarioId);
         Task<HttpRespuesta<ProfesorDTO>> GetByLegajo(string legajo);
         Task<HttpRespuesta<List<ProfesorDTO>>> GetByEspecialidad(string especialidad);
+        Task<List<ProfesorDTO>> GetProfesores();
+        Task<ProfesorDTO> GetProfesor(int id);
     }
 }

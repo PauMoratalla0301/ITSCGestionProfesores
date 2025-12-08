@@ -1,0 +1,253 @@
+﻿@page "/alumnos"
+@using ITSCGestionProfesores.Client.Services
+@using ITSCGestionProfesores.Shared.DTO
+@inject IAlumnoService AlumnoService
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Listado de Alumnos</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="bi bi-people-fill me-2"></i>
+                        LISTADO DE ALUMNOS
+                    </h4>
+                    <div>
+                        <button class="btn btn-light btn-sm" @onclick="Refrescar">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <div class="input-group">
+                                <input type="text" class="form-control" placeholder="Buscar alumno..."
+                                       @bind="searchTerm" @oninput="OnSearchInput" />
+                                <button class="btn btn-outline-secondary" type="button" @onclick="Buscar">
+                                    <i class="bi bi-search"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-6 text-end">
+                            <button class="btn btn-success" @onclick="NuevoAlumno">
+                                <i class="bi bi-person-plus me-1"></i> Nuevo Alumno
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (cargando)
+                    {
+                        <div class="text-center my-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                            <p class="mt-2">Cargando alumnos...</p>
+                        </div>
+                    }
+                    else if (!alumnos.Any())
+                    {
+                        <div class="alert alert-info text-center">
+                            <i class="bi bi-info-circle me-2"></i>
+                            No hay alumnos registrados
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>CUIL</th>
+                                        <th>Apellido y Nombre</th>
+                                        <th>Edad</th>
+                                        <th>Sexo</th>
+                                        <th>Provincia</th>
+                                        <th>Fecha Nac.</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var alumno in alumnos)
+                                    {
+                                        <tr>
+                                            <td class="fw-bold">@alumno.Id</td>
+                                            <td>@alumno.CUIL</td>
+                                            <td>
+                                                <strong>@alumno.Apellido</strong>, @alumno.Nombre
+                                            </td>
+                                            <td class="text-center">@alumno.Edad</td>
+                                            <td class="text-center">
+                                                <span class="badge bg-info">@alumno.Sexo</span>
+                                            </td>
+                                            <td>@alumno.Provincia</td>
+                                            <td>@alumno.FechaNacimiento.ToString("dd/MM/yyyy")</td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm" role="group">
+                                                    <button class="btn btn-outline-info"
+                                                            @onclick="() => VerDetalles(alumno.Id)"
+                                                            title="Ver detalles">
+                                                        <i class="bi bi-eye"></i>
+                                                    </button>
+                                                    <button class="btn btn-outline-warning"
+                                                            @onclick="() => EditarAlumno(alumno.Id)"
+                                                            title="Editar">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+                                                    <button class="btn btn-outline-danger"
+                                                            @onclick="() => EliminarAlumno(alumno)"
+                                                            title="Eliminar">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                    <button class="btn btn-outline-success"
+                                                            @onclick="() => VerNotas(alumno.Id)"
+                                                            title="Ver notas">
+                                                        <i class="bi bi-journal-text"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="row mt-3">
+                            <div class="col-12">
+                                <p class="text-muted">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Mostrando @alumnos.Count alumnos
+                                </p>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool cargando = true;
+    private List<AlumnoDTO> alumnos = new();
+    private string searchTerm = string.Empty;
+    private System.Threading.Timer? searchTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAlumnos();
+    }
+
+    private async Task CargarAlumnos()
+    {
+        cargando = true;
+        StateHasChanged();
+
+        try
+        {
+            alumnos = await AlumnoService.GetAlumnos();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando alumnos: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task Buscar()
+    {
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            cargando = true;
+            StateHasChanged();
+
+            try
+            {
+                alumnos = await AlumnoService.SearchAlumnos(searchTerm);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error buscando alumnos: {ex.Message}");
+            }
+            finally
+            {
+                cargando = false;
+                StateHasChanged();
+            }
+        }
+        else
+        {
+            await CargarAlumnos();
+        }
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? string.Empty;
+
+        // Reiniciar timer
+        searchTimer?.Dispose();
+        searchTimer = new System.Threading.Timer(async _ =>
+        {
+            await InvokeAsync(async () =>
+            {
+                await Buscar();
+            });
+        }, null, 500, Timeout.Infinite);
+    }
+
+    private void NuevoAlumno()
+    {
+        Navigation.NavigateTo("/alumnos/nuevo");
+    }
+
+    private void VerDetalles(int id)
+    {
+        Navigation.NavigateTo($"/alumnos/{id}");
+    }
+
+    private void EditarAlumno(int id)
+    {
+        Navigation.NavigateTo($"/alumnos/editar/{id}");
+    }
+
+    private void VerNotas(int id)
+    {
+        Navigation.NavigateTo($"/alumnos/{id}/notas");
+    }
+
+    private async Task EliminarAlumno(AlumnoDTO alumno)
+    {
+        // Confirmar eliminación
+        bool confirmado = await JSRuntime.InvokeAsync<bool>("confirm",
+            $"¿Está seguro de eliminar al alumno {alumno.Apellido}, {alumno.Nombre}?");
+
+        if (confirmado)
+        {
+            var eliminado = await AlumnoService.DeleteAlumno(alumno.Id);
+            if (eliminado)
+            {
+                await CargarAlumnos();
+            }
+        }
+    }
+
+    private async Task Refrescar()
+    {
+        await CargarAlumnos();
+    }
+
+    public void Dispose()
+    {
+        searchTimer?.Dispose();
+    }
+}

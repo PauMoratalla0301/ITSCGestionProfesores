@@ -36,5 +36,10 @@ namespace ITSCGestionProfesores.Server.Repositorio
                 .Where(x => x.CargaHoraria == cargaHoraria && x.Activo)
                 .ToListAsync();
         }
+
+        public async Task SelectByProfesor(int profesorId)
+        {
+            await SelectByProfesorId(profesorId);
+        }
     }
 }

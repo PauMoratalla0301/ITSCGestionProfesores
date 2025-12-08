@@ -10,5 +10,6 @@ namespace ITSCGestionProfesores.Shared.DTO
     {
         public int Id { get; set; }
         public bool Activo { get; set; }
+        public string Nombre { get; set; } // Agregado para corregir CS1061
     }
 }

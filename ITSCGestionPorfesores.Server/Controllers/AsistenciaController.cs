@@ -5,7 +5,7 @@ using ITSCGestionProfesores.Shared.DTO;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/Asistencias")]
 public class AsistenciaController : ControllerBase
 {
     private readonly IAsistenciaRepositorio _repositorio;

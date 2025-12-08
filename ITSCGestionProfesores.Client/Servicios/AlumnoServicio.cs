@@ -1,99 +1,123 @@
-﻿using ITSCGestionProfesores.Client.Servicios;
+﻿using System.Net.Http.Json;
+using ITSCGestionProfesores.Shared;
 using ITSCGestionProfesores.Shared.DTO;
-using System.Text.Json;
 
-public class AlumnoServicio : IAlumnoServicio
+namespace ITSCGestionProfesores.Client.Services
 {
-    private readonly IHttpServicio _httpServicio;
-    private readonly string _urlBase = "api/alumno";
-
-    public AlumnoServicio(IHttpServicio httpServicio)
+    public class AlumnoService : IAlumnoService
     {
-        _httpServicio = httpServicio;
-    }
+        private readonly HttpClient _http;
+        private readonly string _apiBase = "api/alumnos";
 
-    public async Task<HttpRespuesta<List<AlumnoDTO>>> GetAll()
-    {
-        return await _httpServicio.Get<List<AlumnoDTO>>(_urlBase);
-    }
-
-    public async Task<HttpRespuesta<AlumnoDTO>> GetById(int id)
-    {
-        return await _httpServicio.Get<AlumnoDTO>($"{_urlBase}/{id}");
-    }
-
-    public async Task<HttpRespuesta<int>> Create(AlumnoDTO entidad)
-    {
-        var crearDTO = new CrearAlumnoDTO
+        public AlumnoService(HttpClient http)
         {
-            UsuarioId = entidad.UsuarioId,
-            Sexo = entidad.Sexo,
-            FechaNacimiento = entidad.FechaNacimiento,
-            Edad = entidad.Edad,
-            CUIL = entidad.CUIL,
-            Pais = entidad.Pais,
-            Provincia = entidad.Provincia,
-            Departamento = entidad.Departamento,
-            TituloBase = entidad.TituloBase
-        };
-
-        var resultado = await _httpServicio.Post<CrearAlumnoDTO>(_urlBase, crearDTO);
-
-        if (resultado.Exitoso && resultado.Respuesta is JsonElement jsonElement && jsonElement.TryGetInt32(out int idCreado))
-        {
-            return new HttpRespuesta<int>(idCreado, false, resultado.HttpResponseMessage);
+            _http = http;
         }
 
-        return new HttpRespuesta<int>(0, true, resultado.HttpResponseMessage, resultado.ObtenerMensajeError());
-    }
-
-    public async Task<HttpRespuesta<bool>> Update(int id, AlumnoDTO entidad)
-    {
-        var actualizarDTO = new ActualizarAlumnoDTO
+        public async Task<List<AlumnoDTO>> GetAlumnos()
         {
-            Id = id,
-            Sexo = entidad.Sexo,
-            FechaNacimiento = entidad.FechaNacimiento,
-            Edad = entidad.Edad,
-            CUIL = entidad.CUIL,
-            Pais = entidad.Pais,
-            Provincia = entidad.Provincia,
-            Departamento = entidad.Departamento,
-            TituloBase = entidad.TituloBase
-        };
+            try
+            {
+                var response = await _http.GetFromJsonAsync<ResponseDTO<List<AlumnoDTO>>>($"{_apiBase}");
+                return response?.Data ?? new List<AlumnoDTO>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al obtener alumnos: {ex.Message}");
+                return new List<AlumnoDTO>();
+            }
+        }
 
-        var resultado = await _httpServicio.Put<ActualizarAlumnoDTO>($"{_urlBase}/{id}", actualizarDTO);
-        return new HttpRespuesta<bool>(resultado.Exitoso, resultado.Error, resultado.HttpResponseMessage);
-    }
+        public async Task<AlumnoDTO> GetAlumno(int id)
+        {
+            try
+            {
+                var response = await _http.GetFromJsonAsync<ResponseDTO<AlumnoDTO>>($"{_apiBase}/{id}");
+                return response?.Data ?? new AlumnoDTO();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al obtener alumno: {ex.Message}");
+                return new AlumnoDTO();
+            }
+        }
 
-    public async Task<HttpRespuesta<bool>> Delete(int id)
-    {
-        var resultado = await _httpServicio.Delete($"{_urlBase}/{id}");
-        return new HttpRespuesta<bool>(resultado.Exitoso, resultado.Error, resultado.HttpResponseMessage);
-    }
+        public async Task<ResponseDTO<AlumnoDTO>> CreateAlumno(AlumnoCreateDTO alumno)
+        {
+            try
+            {
+                var response = await _http.PostAsJsonAsync($"{_apiBase}", alumno);
+                return await response.Content.ReadFromJsonAsync<ResponseDTO<AlumnoDTO>>()
+                    ?? new ResponseDTO<AlumnoDTO> { Success = false, Message = "Error en la respuesta" };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseDTO<AlumnoDTO>
+                {
+                    Success = false,
+                    Message = $"Error: {ex.Message}"
+                };
+            }
+        }
 
-    public async Task<HttpRespuesta<bool>> Existe(int id)
-    {
-        return await _httpServicio.Get<bool>($"{_urlBase}/existe/{id}");
-    }
+        public async Task<ResponseDTO<AlumnoDTO>> UpdateAlumno(int id, AlumnoUpdateDTO alumno)
+        {
+            try
+            {
+                var response = await _http.PutAsJsonAsync($"{_apiBase}/{id}", alumno);
+                return await response.Content.ReadFromJsonAsync<ResponseDTO<AlumnoDTO>>()
+                    ?? new ResponseDTO<AlumnoDTO> { Success = false, Message = "Error en la respuesta" };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseDTO<AlumnoDTO>
+                {
+                    Success = false,
+                    Message = $"Error: {ex.Message}"
+                };
+            }
+        }
 
-    public async Task<HttpRespuesta<AlumnoDTO>> GetByUsuarioId(int usuarioId)
-    {
-        return await _httpServicio.Get<AlumnoDTO>($"{_urlBase}/GetByUsuario/{usuarioId}");
-    }
+        public async Task<bool> DeleteAlumno(int id)
+        {
+            try
+            {
+                var response = await _http.DeleteAsync($"{_apiBase}/{id}");
+                return response.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al eliminar alumno: {ex.Message}");
+                return false;
+            }
+        }
 
-    public async Task<HttpRespuesta<AlumnoDTO>> GetByCUIL(string cuil)
-    {
-        return await _httpServicio.Get<AlumnoDTO>($"{_urlBase}/GetByCUIL/{cuil}");
-    }
+        public async Task<List<AlumnoDTO>> GetAlumnosByAsignatura(int asignaturaId)
+        {
+            try
+            {
+                var response = await _http.GetFromJsonAsync<ResponseDTO<List<AlumnoDTO>>>($"{_apiBase}/asignatura/{asignaturaId}");
+                return response?.Data ?? new List<AlumnoDTO>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al obtener alumnos por asignatura: {ex.Message}");
+                return new List<AlumnoDTO>();
+            }
+        }
 
-    public async Task<HttpRespuesta<List<AlumnoDTO>>> GetByProvincia(string provincia)
-    {
-        return await _httpServicio.Get<List<AlumnoDTO>>($"{_urlBase}/GetByProvincia/{provincia}");
-    }
-
-    public async Task<HttpRespuesta<List<AlumnoDTO>>> GetByPais(string pais)
-    {
-        return await _httpServicio.Get<List<AlumnoDTO>>($"{_urlBase}/GetByPais/{pais}");
+        public async Task<List<AlumnoDTO>> SearchAlumnos(string searchTerm)
+        {
+            try
+            {
+                var response = await _http.GetFromJsonAsync<ResponseDTO<List<AlumnoDTO>>>($"{_apiBase}/search/{searchTerm}");
+                return response?.Data ?? new List<AlumnoDTO>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al buscar alumnos: {ex.Message}");
+                return new List<AlumnoDTO>();
+            }
+        }
     }
 }

@@ -1,33 +1,30 @@
+using ITSCGestionProfesores.Client;
+using ITSCGestionProfesores.Client.Services;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-using ITSCGestionProfesores.Client;
-using ITSCGestionProfesores.Client.Servicios;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
+
+// Obtener la URL base del API
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"] ?? builder.HostEnvironment.BaseAddress;
 
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
+// Configurar HttpClient base
 builder.Services.AddScoped(sp => new HttpClient
 {
     BaseAddress = new Uri(builder.HostEnvironment.BaseAddress)
 });
 
-builder.Services.AddScoped<IHttpServicio, HttpServicio>();
+// Registrar servicios
+builder.Services.AddScoped<IAlumnoService, AlumnoService>();
+builder.Services.AddScoped<INotaService, NotaService>();
+builder.Services.AddScoped<IAsistenciaService, AsistenciaService>();
+builder.Services.AddScoped<IAsignaturaService, AsignaturaService>();
+builder.Services.AddScoped<IEvaluacionService, EvaluacionService>();
+builder.Services.AddScoped<IClaseService, ClaseService>();
 
-
-builder.Services.AddScoped<IProfesorServicio, ProfesorServicio>();
-builder.Services.AddScoped<IAsignaturaServicio, AsignaturaServicio>();
-builder.Services.AddScoped<IAlumnoServicio, AlumnoServicio>();
-builder.Services.AddScoped<IClaseServicio, ClaseServicio>();
-builder.Services.AddScoped<ILibroTemaServicio, LibroTemaServicio>();
-builder.Services.AddScoped<IAsistenciaServicio, AsistenciaServicio>();
-builder.Services.AddScoped<ITipoEvaluacionServicio, TipoEvaluacionServicio>();
-builder.Services.AddScoped<IEvaluacionServicio, EvaluacionServicio>();
-builder.Services.AddScoped<INotaServicio, NotaServicio>();
-builder.Services.AddScoped<ISedeServicio, SedeServicio>();
-builder.Services.AddScoped<IInscripcionServicio, InscripcionServicio>();
-builder.Services.AddScoped<IEvaluacionFinalServicio, EvaluacionFinalServicio>();
-
+//builder.Services.AddScoped<DialogServicie>(); // Si usas diálogos
 
 await builder.Build().RunAsync();

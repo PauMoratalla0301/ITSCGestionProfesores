@@ -1,0 +1,712 @@
+﻿@page "/notas/ver"
+@page "/notas/ver/{asignaturaId:int}"
+@using ITSCGestionProfesores.Client.Services
+@using ITSCGestionProfesores.Shared.DTO
+@inject INotaService NotaService
+@inject IAlumnoService AlumnoService
+@inject IAsignaturaService AsignaturaService
+@inject IEvaluacionService EvaluacionService
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Consulta de Notas</PageTitle>
+
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="bi bi-journal-text me-2"></i>
+                        CONSULTA DE NOTAS
+                    </h4>
+                    <div>
+                        <button class="btn btn-light btn-sm me-2" @onclick="IrACargarNotas">
+                            <i class="bi bi-plus-circle"></i> Cargar Notas
+                        </button>
+                        <button class="btn btn-light btn-sm" @onclick="Volver">
+                            <i class="bi bi-arrow-left"></i> Volver
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Filtros -->
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Asignatura:</label>
+                            <select @bind="asignaturaFiltroId" @bind:event="onchange" class="form-select">
+                                <option value="0">Todas las asignaturas</option>
+                                @foreach (var asignatura in asignaturas)
+                                {
+                                    <option value="@asignatura.Id">@asignatura.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Evaluación:</label>
+                            <select @bind="evaluacionFiltroId" @bind:event="onchange" class="form-select">
+                                <option value="0">Todas las evaluaciones</option>
+                                @foreach (var eval in evaluacionesFiltradas)
+                                {
+                                    <option value="@eval.Id">@eval.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Alumno:</label>
+                            <select @bind="alumnoFiltroId" @bind:event="onchange" class="form-select">
+                                <option value="0">Todos los alumnos</option>
+                                @foreach (var alumno in alumnos)
+                                {
+                                    <option value="@alumno.Id">@alumno.Apellido, @alumno.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Rango de fechas -->
+                    <div class="row mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">Fecha desde:</label>
+                            <input type="date" class="form-control" @bind="fechaDesde" @bind:event="onchange" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Fecha hasta:</label>
+                            <input type="date" class="form-control" @bind="fechaHasta" @bind:event="onchange" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Nota mínima:</label>
+                            <input type="number" step="0.1" min="0" max="10" class="form-control" 
+                                   @bind="notaMinima" @bind:event="onchange" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Nota máxima:</label>
+                            <input type="number" step="0.1" min="0" max="10" class="form-control" 
+                                   @bind="notaMaxima" @bind:event="onchange" />
+                        </div>
+                    </div>
+
+                    <!-- Estadísticas rápidas -->
+                    @if (notasFiltradas.Any())
+                    {
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="alert alert-primary py-2">
+                                    <div class="d-flex justify-content-between">
+                                        <div>
+                                            <span class="badge bg-white text-primary me-2">
+                                                Total: @notasFiltradas.Count
+                                            </span>
+                                            <span class="badge bg-success me-2">
+                                                Aprobados: @aprobadosCount
+                                            </span>
+                                            <span class="badge bg-danger me-2">
+                                                Desaprobados: @desaprobadosCount
+                                            </span>
+                                            <span class="badge bg-info">
+                                                Promedio: @promedioGeneral.ToString("0.00")
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <button class="btn btn-sm btn-outline-primary" @onclick="ExportarExcel">
+                                                <i class="bi bi-file-earmark-excel me-1"></i> Exportar
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenido principal -->
+    <div class="row">
+        <div class="col-12">
+            @if (cargando)
+            {
+                <div class="text-center my-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                    <p class="mt-2">Cargando notas...</p>
+                </div>
+            }
+            else if (!notasFiltradas.Any())
+            {
+                <div class="text-center my-5">
+                    <i class="bi bi-journal-x display-1 text-muted"></i>
+                    <h4 class="mt-3">No hay notas con los filtros aplicados</h4>
+                    <p class="text-muted">Intente cambiar los filtros de búsqueda</p>
+                    <button class="btn btn-primary mt-2" @onclick="LimpiarFiltros">
+                        <i class="bi bi-eraser me-1"></i> Limpiar Filtros
+                    </button>
+                </div>
+            }
+            else
+            {
+                <!-- Vista tipo tabla -->
+                <div class="card">
+                    <div class="card-header bg-light">
+                        <h5 class="mb-0">
+                            <i class="bi bi-list-columns me-2"></i>
+                            NOTAS REGISTRADAS
+                        </h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="50">ID</th>
+                                        <th>Alumno</th>
+                                        <th>Asignatura</th>
+                                        <th>Evaluación</th>
+                                        <th class="text-center">Nota</th>
+                                        <th>Estado</th>
+                                        <th>Fecha</th>
+                                        <th>Observaciones</th>
+                                        <th width="120">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var nota in notasFiltradas)
+                                    {
+                                        <tr>
+                                            <td class="fw-bold">@nota.Id</td>
+                                            <td>
+                                                <strong>@nota.AlumnoNombre</strong>
+                                                <br />
+                                                <small class="text-muted">@nota.AlumnoId</small>
+                                            </td>
+                                            <td>
+                                                @if (nota.EvaluacionNombre != null && nota.EvaluacionNombre.Contains("-"))
+                                                {
+                                                    <span>@nota.EvaluacionNombre.Split('-')[0].Trim()</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>@nota.EvaluacionNombre</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (nota.EvaluacionNombre != null && nota.EvaluacionNombre.Contains("-"))
+                                                {
+                                                    <span>@nota.EvaluacionNombre.Split('-')[1].Trim()</span>
+                                                }
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge @GetNotaBadgeClass(nota.Valor) p-2">
+                                                    @nota.Valor.ToString("0.00")
+                                                </span>
+                                            </td>
+                                            <td>
+                                                @if (nota.Valor >= 6)
+                                                {
+                                                    <span class="badge bg-success">APROBADO</span>
+                                                }
+                                                else if (nota.Valor > 0)
+                                                {
+                                                    <span class="badge bg-danger">DESAPROBADO</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary">SIN NOTA</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @nota.FechaRegistro.ToString("dd/MM/yyyy")
+                                                <br />
+                                                <small class="text-muted">@nota.FechaRegistro.ToString("HH:mm")</small>
+                                            </td>
+                                            <td>
+                                                @if (!string.IsNullOrEmpty(nota.Observaciones))
+                                                {
+                                                    <span title="@nota.Observaciones" 
+                                                          style="cursor: help; border-bottom: 1px dotted #666;">
+                                                        @(nota.Observaciones.Length > 30 ? 
+                                                          nota.Observaciones.Substring(0, 30) + "..." : 
+                                                          nota.Observaciones)
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">-</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm" role="group">
+                                                    <button class="btn btn-outline-info" 
+                                                            @onclick="() => VerDetalle(nota.Id)"
+                                                            title="Ver detalles">
+                                                        <i class="bi bi-eye"></i>
+                                                    </button>
+                                                    <button class="btn btn-outline-warning" 
+                                                            @onclick="() => EditarNota(nota)"
+                                                            title="Editar">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+                                                    <button class="btn btn-outline-danger" 
+                                                            @onclick="() => EliminarNota(nota)"
+                                                            title="Eliminar">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gráfico de distribución -->
+                <div class="row mt-4">
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Distribución de Notas</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row align-items-center">
+                                    <div class="col-3">
+                                        @for (int i = 0; i < 10; i++)
+                                        {
+                                            <div class="mb-1">
+                                                <span class="badge @GetRangoBadgeClass(i) me-2" 
+                                                      style="width: 40px; display: inline-block;">
+                                                    @i-@(i+1)
+                                                </span>
+                                                <small>@distribucionNotas[i] (@GetPorcentajeRango(i)%)</small>
+                                            </div>
+                                        }
+                                    </div>
+                                    <div class="col-9">
+                                        <div class="progress" style="height: 25px;">
+                                            @for (int i = 0; i < 10; i++)
+                                            {
+                                                var porcentaje = GetPorcentajeRango(i);
+                                                <div class="progress-bar @GetProgressBarClass(i)" 
+                                                     style="width: @porcentaje%"
+                                                     title="@i-@(i+1): @distribucionNotas[i] notas">
+                                                    @if (porcentaje > 10)
+                                                    {
+                                                        <span>@porcentaje%</span>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">Resumen</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="list-group list-group-flush">
+                                    <div class="list-group-item d-flex justify-content-between">
+                                        <span>Nota más alta:</span>
+                                        <span class="fw-bold text-success">@notaMaximaGlobal.ToString("0.00")</span>
+                                    </div>
+                                    <div class="list-group-item d-flex justify-content-between">
+                                        <span>Nota más baja:</span>
+                                        <span class="fw-bold text-danger">@notaMinimaGlobal.ToString("0.00")</span>
+                                    </div>
+                                    <div class="list-group-item d-flex justify-content-between">
+                                        <span>Promedio general:</span>
+                                        <span class="fw-bold text-primary">@promedioGeneral.ToString("0.00")</span>
+                                    </div>
+                                    <div class="list-group-item d-flex justify-content-between">
+                                        <span>Porcentaje aprobados:</span>
+                                        <span class="fw-bold @(porcentajeAprobados >= 60 ? "text-success" : "text-warning")">
+                                            @porcentajeAprobados.ToString("0.0")%
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Modal para editar nota -->
+    @if (notaAEditar != null)
+    {
+        <div class="modal fade show" style="display: block; background: rgba(0,0,0,0.5);" 
+             @onclick="CerrarModal">
+            <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation>
+                <div class="modal-content">
+                    <div class="modal-header bg-warning text-white">
+                        <h5 class="modal-title">Editar Nota</h5>
+                        <button type="button" class="btn-close btn-close-white" @onclick="CerrarModal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Alumno:</label>
+                            <input type="text" class="form-control" value="@notaAEditar.AlumnoNombre" readonly />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Evaluación:</label>
+                            <input type="text" class="form-control" value="@notaAEditar.EvaluacionNombre" readonly />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Nota (0-10):</label>
+                            <input type="number" step="0.01" min="0" max="10" 
+                                   class="form-control" @bind="notaAEditar.Valor" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Observaciones:</label>
+                            <textarea class="form-control" rows="3" 
+                                      @bind="notaAEditar.Observaciones"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" @onclick="CerrarModal">Cancelar</button>
+                        <button class="btn btn-warning" @onclick="GuardarEdicion">Guardar Cambios</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int AsignaturaId { get; set; }
+
+    private bool cargando = true;
+    private List<NotaDTO> todasLasNotas = new();
+    private List<NotaDTO> notasFiltradas = new();
+    private List<AsignaturaDTO> asignaturas = new();
+    private List<EvaluacionDTO> evaluaciones = new();
+    private List<EvaluacionDTO> evaluacionesFiltradas = new();
+    private List<AlumnoDTO> alumnos = new();
+    
+    // Filtros
+    private int asignaturaFiltroId = 0;
+    private int evaluacionFiltroId = 0;
+    private int alumnoFiltroId = 0;
+    private DateTime? fechaDesde = null;
+    private DateTime? fechaHasta = null;
+    private decimal notaMinima = 0;
+    private decimal notaMaxima = 10;
+    
+    // Estadísticas
+    private int aprobadosCount = 0;
+    private int desaprobadosCount = 0;
+    private decimal promedioGeneral = 0;
+    private decimal notaMinimaGlobal = 10;
+    private decimal notaMaximaGlobal = 0;
+    private decimal porcentajeAprobados = 0;
+    private int[] distribucionNotas = new int[10];
+    
+    // Modal edición
+    private NotaDTO? notaAEditar = null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AsignaturaId > 0)
+        {
+            asignaturaFiltroId = AsignaturaId;
+        }
+        
+        await CargarDatosIniciales();
+    }
+
+    private async Task CargarDatosIniciales()
+    {
+        cargando = true;
+        
+        try
+        {
+            // Cargar datos en paralelo
+            var notasTask = NotaService.GetNotas();
+            var asignaturasTask = AsignaturaService.GetAsignaturas();
+            var alumnosTask = AlumnoService.GetAlumnos();
+            var evaluacionesTask = EvaluacionService.GetEvaluaciones();
+
+            await Task.WhenAll(notasTask, asignaturasTask, alumnosTask, evaluacionesTask);
+
+            todasLasNotas = await notasTask;
+            asignaturas = await asignaturasTask;
+            alumnos = await alumnosTask;
+            evaluaciones = await evaluacionesTask;
+            evaluacionesFiltradas = evaluaciones;
+
+            AplicarFiltros();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando datos: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private void AplicarFiltros()
+    {
+        var query = todasLasNotas.AsEnumerable();
+
+        // Filtrar por asignatura
+        if (asignaturaFiltroId > 0)
+        {
+            // Aquí necesitarías tener AsignaturaId en NotaDTO
+            // Por ahora filtramos por nombre que contenga el ID de asignatura
+            query = query.Where(n => n.EvaluacionNombre?.Contains($"Asig{asignaturaFiltroId}") == true);
+            
+            // Filtrar evaluaciones por esta asignatura
+            evaluacionesFiltradas = evaluaciones
+                .Where(e => e.AsignaturaId == asignaturaFiltroId)
+                .ToList();
+        }
+        else
+        {
+            evaluacionesFiltradas = evaluaciones;
+        }
+
+        // Filtrar por evaluación
+        if (evaluacionFiltroId > 0)
+        {
+            query = query.Where(n => n.EvaluacionId == evaluacionFiltroId);
+        }
+
+        // Filtrar por alumno
+        if (alumnoFiltroId > 0)
+        {
+            query = query.Where(n => n.AlumnoId == alumnoFiltroId);
+        }
+
+        // Filtrar por rango de fechas
+        if (fechaDesde.HasValue)
+        {
+            query = query.Where(n => n.FechaRegistro >= fechaDesde.Value);
+        }
+        if (fechaHasta.HasValue)
+        {
+            query = query.Where(n => n.FechaRegistro <= fechaHasta.Value);
+        }
+
+        // Filtrar por rango de notas
+        if (notaMinima > 0)
+        {
+            query = query.Where(n => n.Valor >= notaMinima);
+        }
+        if (notaMaxima < 10)
+        {
+            query = query.Where(n => n.Valor <= notaMaxima);
+        }
+
+        notasFiltradas = query.ToList();
+        CalcularEstadisticas();
+    }
+
+    private void CalcularEstadisticas()
+    {
+        if (!notasFiltradas.Any())
+        {
+            aprobadosCount = 0;
+            desaprobadosCount = 0;
+            promedioGeneral = 0;
+            notaMinimaGlobal = 0;
+            notaMaximaGlobal = 0;
+            porcentajeAprobados = 0;
+            distribucionNotas = new int[10];
+            return;
+        }
+
+        aprobadosCount = notasFiltradas.Count(n => n.Valor >= 6);
+        desaprobadosCount = notasFiltradas.Count - aprobadosCount;
+        promedioGeneral = notasFiltradas.Average(n => n.Valor);
+        notaMinimaGlobal = notasFiltradas.Min(n => n.Valor);
+        notaMaximaGlobal = notasFiltradas.Max(n => n.Valor);
+        porcentajeAprobados = (decimal)aprobadosCount * 100 / notasFiltradas.Count;
+
+        // Calcular distribución por rangos de 0-10
+        distribucionNotas = new int[10];
+        foreach (var nota in notasFiltradas)
+        {
+            var indice = (int)Math.Floor(nota.Valor);
+            if (indice >= 10) indice = 9;
+            distribucionNotas[indice]++;
+        }
+    }
+
+    private decimal GetPorcentajeRango(int rango)
+    {
+        if (!notasFiltradas.Any()) return 0;
+        return Math.Round((decimal)distribucionNotas[rango] * 100 / notasFiltradas.Count, 1);
+    }
+
+    private string GetNotaBadgeClass(decimal valor)
+    {
+        return valor switch
+        {
+            >= 9 => "bg-success",
+            >= 7 => "bg-info",
+            >= 6 => "bg-warning",
+            >= 4 => "bg-secondary",
+            _ => "bg-danger"
+        };
+    }
+
+    private string GetRangoBadgeClass(int rango)
+    {
+        return rango switch
+        {
+            >= 9 => "bg-success",
+            >= 7 => "bg-info",
+            >= 6 => "bg-warning",
+            >= 4 => "bg-secondary",
+            _ => "bg-danger"
+        };
+    }
+
+    private string GetProgressBarClass(int rango)
+    {
+        return rango switch
+        {
+            >= 9 => "bg-success",
+            >= 7 => "bg-info",
+            >= 6 => "bg-warning",
+            >= 4 => "bg-secondary",
+            _ => "bg-danger"
+        };
+    }
+
+    private void LimpiarFiltros()
+    {
+        asignaturaFiltroId = 0;
+        evaluacionFiltroId = 0;
+        alumnoFiltroId = 0;
+        fechaDesde = null;
+        fechaHasta = null;
+        notaMinima = 0;
+        notaMaxima = 10;
+        
+        AplicarFiltros();
+        StateHasChanged();
+    }
+
+    private void VerDetalle(int id)
+    {
+        Navigation.NavigateTo($"/notas/{id}");
+    }
+
+    private void EditarNota(NotaDTO nota)
+    {
+        notaAEditar = new NotaDTO
+        {
+            Id = nota.Id,
+            AlumnoId = nota.AlumnoId,
+            AlumnoNombre = nota.AlumnoNombre,
+            EvaluacionId = nota.EvaluacionId,
+            EvaluacionNombre = nota.EvaluacionNombre,
+            Valor = nota.Valor,
+            Observaciones = nota.Observaciones,
+            FechaRegistro = nota.FechaRegistro
+        };
+    }
+
+    private async Task GuardarEdicion()
+    {
+        if (notaAEditar == null) return;
+        
+        try
+        {
+            var resultado = await NotaService.UpdateNota(notaAEditar.Id, new NotaUpdateDTO
+            {
+                Valor = notaAEditar.Valor,
+                Observaciones = notaAEditar.Observaciones
+            });
+            
+            if (resultado.Success)
+            {
+                await CargarDatosIniciales();
+                CerrarModal();
+                await JSRuntime.InvokeVoidAsync("mostrarToast", "Nota actualizada", "success");
+            }
+            else
+            {
+                await JSRuntime.InvokeVoidAsync("mostrarToast", resultado.Message, "error");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("mostrarToast", $"Error: {ex.Message}", "error");
+        }
+    }
+
+    private async Task EliminarNota(NotaDTO nota)
+    {
+        bool confirmado = await JSRuntime.InvokeAsync<bool>("confirm", 
+            $"¿Eliminar nota de {nota.AlumnoNombre} ({nota.Valor})?");
+        
+        if (confirmado)
+        {
+            var eliminado = await NotaService.DeleteNota(nota.Id);
+            if (eliminado)
+            {
+                await CargarDatosIniciales();
+                await JSRuntime.InvokeVoidAsync("mostrarToast", "Nota eliminada", "success");
+            }
+        }
+    }
+
+    private void CerrarModal()
+    {
+        notaAEditar = null;
+    }
+
+    private void IrACargarNotas()
+    {
+        if (asignaturaFiltroId > 0)
+        {
+            Navigation.NavigateTo($"/notas/cargar/{asignaturaFiltroId}");
+        }
+        else
+        {
+            Navigation.NavigateTo("/notas/cargar");
+        }
+    }
+
+    private void Volver()
+    {
+        Navigation.NavigateTo("/notas");
+    }
+
+    private async Task ExportarExcel()
+    {
+        try
+        {
+            var data = notasFiltradas.Select(n => new
+            {
+                ID = n.Id,
+                Alumno = n.AlumnoNombre,
+                Asignatura = n.EvaluacionNombre?.Split('-')[0]?.Trim(),
+                Evaluacion = n.EvaluacionNombre?.Split('-')[1]?.Trim(),
+                Nota = n.Valor,
+                Estado = n.Valor >= 6 ? "Aprobado" : "Desaprobado",
+                Fecha = n.FechaRegistro.ToString("dd/MM/yyyy HH:mm"),
+                Observaciones = n.Observaciones
+            }).ToList();
+
+            await JSRuntime.InvokeVoidAsync("exportToExcel", data, "Notas_Consulta.xlsx");
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("mostrarToast", $"Error exportar: {ex.Message}", "error");
+        }
+    }
+}

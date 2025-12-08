@@ -1,17 +1,18 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace ITSCGestionProfesores.Shared.DTO
+﻿namespace ITSCGestionProfesores.Shared.DTO
 {
-    public class ClaseDTO : CrearClaseDTO
+    public class ClaseDTO
     {
         public int Id { get; set; }
-        public bool Activo { get; set; }
-        public string? AsignaturaNombre { get; set; }
-        public string? ProfesorNombre { get; set; }
-        public string? ProfesorApellido { get; set; }
+        public DateTime Fecha { get; set; }
+        public TimeSpan HoraInicio { get; set; }
+        public TimeSpan HoraFin { get; set; }
+        public string? Observaciones { get; set; }
+        public string Aula { get; set; } = string.Empty;
+        public int AsignaturaId { get; set; }
+        public string AsignaturaNombre { get; set; } = string.Empty;
+        public int ProfesorId { get; set; }
+        public string ProfesorNombre { get; set; } = string.Empty;
+        public int? Folio { get; set; }
+        public int? NumeroClase { get; set; }
     }
 }

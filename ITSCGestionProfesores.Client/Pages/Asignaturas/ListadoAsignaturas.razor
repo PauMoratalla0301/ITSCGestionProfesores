@@ -1,0 +1,348 @@
+﻿@page "/asignaturas"
+@using ITSCGestionProfesores.Client.Services
+@using ITSCGestionProfesores.Client.Servicios
+@using ITSCGestionProfesores.Shared.DTO
+@inject IAsignaturaService AsignaturaService
+@inject IProfesorServicio ProfesorServicio
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+
+<PageTitle>Asignaturas</PageTitle>
+
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="bi bi-book me-2"></i>
+                        LISTADO DE ASIGNATURAS
+                    </h4>
+                    <div>
+                        <button class="btn btn-light btn-sm me-2" @onclick="Refrescar">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                        <button class="btn btn-success btn-sm" @onclick="NuevaAsignatura">
+                            <i class="bi bi-plus-circle me-1"></i> Nueva
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Barra de búsqueda -->
+                    <div class="row mb-3">
+                        <div class="col-md-8">
+                            <div class="input-group">
+                                <input type="text" class="form-control" placeholder="Buscar asignatura por nombre, código..." 
+                                       @bind="searchTerm" @oninput="OnSearchInput" />
+                                <button class="btn btn-outline-secondary" type="button" @onclick="Buscar">
+                                    <i class="bi bi-search"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <select @bind="filtroProfesorId" class="form-select">
+    <option value="0">Todos los profesores</option>
+    @foreach (var profesor in profesores)
+    {
+        <option value="@profesor.Id">@profesor.Nombre</option>
+    }
+</select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenido -->
+    <div class="row">
+        <div class="col-12">
+            @if (cargando)
+            {
+                <div class="text-center my-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                    <p class="mt-2">Cargando asignaturas...</p>
+                </div>
+            }
+            else if (!asignaturasFiltradas.Any())
+            {
+                <div class="alert alert-info text-center">
+                    <i class="bi bi-book me-2"></i>
+                    No hay asignaturas registradas
+                </div>
+            }
+            else
+            {
+                <div class="row">
+                    @foreach (var asignatura in asignaturasFiltradas)
+                    {
+                        <div class="col-md-4 mb-4">
+                            <div class="card h-100">
+                                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                    <h5 class="card-title mb-0">@asignatura.Nombre</h5>
+                                    <span class="badge bg-primary">@asignatura.Codigo</span>
+                                </div>
+                                <div class="card-body">
+                                    <p class="card-text">
+                                        <i class="bi bi-clock me-2 text-muted"></i>
+                                        <strong>Carga Horaria:</strong> @asignatura.CargaHoraria horas
+                                    </p>
+                                    <p class="card-text">
+                                        <i class="bi bi-person me-2 text-muted"></i>
+                                        <strong>Profesor:</strong> @asignatura.ProfesorNombre
+                                    </p>
+                                    @if (!string.IsNullOrEmpty(asignatura.Descripcion))
+                                    {
+                                        <p class="card-text">
+                                            <i class="bi bi-text-paragraph me-2 text-muted"></i>
+                                            @TruncarTexto(asignatura.Descripcion, 100)
+                                        </p>
+                                    }
+                                </div>
+                                <div class="card-footer bg-transparent">
+                                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                        <button class="btn btn-sm btn-outline-primary me-2" 
+                                                @onclick="() => VerNotas(asignatura.Id)"
+                                                title="Cargar notas">
+                                            <i class="bi bi-clipboard-data"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-info me-2" 
+                                                @onclick="() => VerClases(asignatura.Id)"
+                                                title="Ver clases">
+                                            <i class="bi bi-calendar"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-warning" 
+                                                @onclick="() => EditarAsignatura(asignatura.Id)"
+                                                title="Editar">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- Estadísticas -->
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header bg-light">
+                                <h6 class="mb-0">Estadísticas</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row text-center">
+                                    <div class="col-4">
+                                        <div class="p-2 bg-primary text-white rounded">
+                                            <h5 class="mb-0">@asignaturasFiltradas.Count</h5>
+                                            <small>Total</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="p-2 bg-success text-white rounded">
+                                            <h5 class="mb-0">@totalHoras</h5>
+                                            <small>Horas totales</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="p-2 bg-info text-white rounded">
+                                            <h5 class="mb-0">@profesoresCount</h5>
+                                            <small>Profesores</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header bg-light">
+                                <h6 class="mb-0">Acciones</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="d-grid gap-2 d-md-flex">
+                                    <button class="btn btn-outline-secondary me-2" @onclick="ExportarListado">
+                                        <i class="bi bi-file-earmark-excel me-1"></i> Exportar
+                                    </button>
+                                    <button class="btn btn-outline-primary" @onclick="GenerarReporte">
+                                        <i class="bi bi-file-earmark-pdf me-1"></i> Reporte PDF
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool cargando = true;
+    private List<AsignaturaDTO> todasLasAsignaturas = new();
+    private List<AsignaturaDTO> asignaturasFiltradas = new();
+    private List<ProfesorDTO> profesores = new();
+    
+    // Filtros
+    private string searchTerm = string.Empty;
+    private int filtroProfesorId = 0;
+    
+    // Estadísticas
+    private int totalHoras = 0;
+    private int profesoresCount = 0;
+    
+    // Timer para búsqueda
+    private System.Threading.Timer? searchTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        
+        try
+        {
+            // Cargar datos en paralelo
+            var asignaturasTask = AsignaturaService.GetAsignaturas();
+            // Nota: Necesitarías crear IProfesorService
+            // var profesoresTask = ProfesorService.GetProfesores();
+            
+            todasLasAsignaturas = await asignaturasTask;
+            // profesores = await profesoresTask;
+            
+            AplicarFiltros();
+            CalcularEstadisticas();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando datos: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private void AplicarFiltros()
+    {
+        var query = todasLasAsignaturas.AsEnumerable();
+
+        // Filtrar por término de búsqueda
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            query = query.Where(a =>
+                a.Nombre.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                a.Codigo.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                (a.Descripcion != null && a.Descripcion.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        // Filtrar por profesor
+        if (filtroProfesorId > 0)
+        {
+            query = query.Where(a => a.ProfesorId == filtroProfesorId);
+        }
+
+        asignaturasFiltradas = query.ToList();
+    }
+
+    private void CalcularEstadisticas()
+    {
+        totalHoras = asignaturasFiltradas.Sum(a => a.CargaHoraria);
+        profesoresCount = asignaturasFiltradas.Select(a => a.ProfesorId).Distinct().Count();
+    }
+
+    private string TruncarTexto(string texto, int maxLength)
+    {
+        if (string.IsNullOrEmpty(texto)) return string.Empty;
+        return texto.Length <= maxLength ? texto : texto.Substring(0, maxLength) + "...";
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? string.Empty;
+        
+        searchTimer?.Dispose();
+        searchTimer = new System.Threading.Timer(async _ =>
+        {
+            await InvokeAsync(async () =>
+            {
+                AplicarFiltros();
+                CalcularEstadisticas();
+                StateHasChanged();
+            });
+        }, null, 500, Timeout.Infinite);
+    }
+
+    private void Buscar()
+    {
+        AplicarFiltros();
+        CalcularEstadisticas();
+    }
+
+    private void VerNotas(int asignaturaId)
+    {
+        Navigation.NavigateTo($"/notas/cargar/{asignaturaId}");
+    }
+
+    private void VerClases(int asignaturaId)
+    {
+        Navigation.NavigateTo($"/clases/asignatura/{asignaturaId}");
+    }
+
+    private void EditarAsignatura(int asignaturaId)
+    {
+        // Implementar según necesites
+        Console.WriteLine($"Editar asignatura {asignaturaId}");
+    }
+
+    private void NuevaAsignatura()
+    {
+        // Implementar según necesites
+        Console.WriteLine("Nueva asignatura");
+    }
+
+    private async Task Refrescar()
+    {
+        await CargarDatos();
+    }
+
+    private async Task ExportarListado()
+    {
+        try
+        {
+            var data = asignaturasFiltradas.Select(a => new
+            {
+                Código = a.Codigo,
+                Nombre = a.Nombre,
+                Carga_Horaria = a.CargaHoraria,
+                Profesor = a.ProfesorNombre,
+                Descripción = a.Descripcion ?? ""
+            }).ToList();
+
+            await JSRuntime.InvokeVoidAsync("exportToExcel", data, "Asignaturas.xlsx");
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("mostrarToast", $"Error: {ex.Message}", "error");
+        }
+    }
+
+    private void GenerarReporte()
+    {
+        // Implementar generación de PDF
+        Console.WriteLine("Generando reporte PDF...");
+    }
+
+    public void Dispose()
+    {
+        searchTimer?.Dispose();
+    }
+}

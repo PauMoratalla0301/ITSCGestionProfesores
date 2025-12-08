@@ -1,0 +1,597 @@
+﻿@page "/notas/cargar"
+@page "/notas/cargar/{asignaturaId:int}"
+@using ITSCGestionProfesores.Client.Services
+@using ITSCGestionProfesores.Shared.DTO
+@inject INotaService NotaService
+@inject IAlumnoService AlumnoService
+@inject IAsignaturaService AsignaturaService
+@inject IEvaluacionService EvaluacionService
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Carga de Notas</PageTitle>
+
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="bi bi-clipboard-plus me-2"></i>
+                        CARGA DE NOTAS
+                    </h4>
+                    <div>
+                        <button class="btn btn-light btn-sm me-2" @onclick="Volver">
+                            <i class="bi bi-arrow-left"></i> Volver
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Selección de Asignatura -->
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Seleccionar Asignatura:</label>
+                            <select @bind="asignaturaSeleccionadaId" class="form-select" @bind:event="onchange">
+                                <option value="0">-- Seleccione una asignatura --</option>
+                                @foreach (var asignatura in asignaturas)
+                                {
+                                    <option value="@asignatura.Id">@asignatura.Nombre (@asignatura.Codigo)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Evaluación:</label>
+                            <select @bind="evaluacionSeleccionadaId" class="form-select" @bind:event="onchange">
+                                <option value="0">-- Seleccione evaluación --</option>
+                                @foreach (var eval in evaluaciones)
+                                {
+                                    <option value="@eval.Id">@eval.Nombre - @eval.Fecha.ToString("dd/MM/yyyy")</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    @if (asignaturaSeleccionadaId > 0)
+                    {
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle me-2"></i>
+                            <strong>@asignaturaSeleccionada?.Nombre</strong> | 
+                            Profesor: @asignaturaSeleccionada?.ProfesorNombre | 
+                            Alumnos: @notasAlumnos.Count
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Formulario de Carga -->
+    @if (cargando)
+    {
+        <div class="text-center my-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+            <p class="mt-2">Cargando datos...</p>
+        </div>
+    }
+    else if (asignaturaSeleccionadaId == 0)
+    {
+        <div class="text-center my-5">
+            <i class="bi bi-journal-text display-1 text-muted"></i>
+            <h4 class="mt-3">Seleccione una asignatura para cargar notas</h4>
+            <p class="text-muted">Elija una asignatura de la lista superior para comenzar</p>
+        </div>
+    }
+    else if (evaluacionSeleccionadaId == 0)
+    {
+        <div class="text-center my-5">
+            <i class="bi bi-clipboard-check display-1 text-muted"></i>
+            <h4 class="mt-3">Seleccione una evaluación</h4>
+            <p class="text-muted">Elija una evaluación para cargar las notas</p>
+        </div>
+    }
+    else if (!notasAlumnos.Any())
+    {
+        <div class="alert alert-warning text-center">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            No hay alumnos inscritos en esta asignatura
+        </div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-people me-2"></i>
+                    LISTA DE ALUMNOS - @evaluacionSeleccionada?.Nombre
+                </h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th width="50">N°</th>
+                                <th>Alumno</th>
+                                <th width="150">Nota (0-10)</th>
+                                <th width="200">Observaciones</th>
+                                <th width="100">Estado</th>
+                                <th width="100">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var (notaAlumno, index) in notasAlumnos.Select((n, i) => (n, i)))
+                            {
+                                <tr>
+                                    <td class="text-center fw-bold">@(index + 1)</td>
+                                    <td>
+                                        <strong>@notaAlumno.AlumnoApellido</strong>, @notaAlumno.AlumnoNombre
+                                        <br />
+                                        <small class="text-muted">@notaAlumno.AlumnoDocumento</small>
+                                    </td>
+                                    <td>
+                                        <input type="number" 
+                                               step="0.01" 
+                                               min="0" 
+                                               max="10"
+                                               class="form-control @GetNotaClass(notaAlumno.Valor)"
+                                               @bind="notaAlumno.Valor"
+                                               @bind:after="() => NotaCambiada(notaAlumno)" />
+                                    </td>
+                                    <td>
+                                        <input type="text" 
+                                               class="form-control"
+                                               placeholder="Observaciones..."
+                                               @bind="notaAlumno.Observaciones"
+                                               @bind:after="() => NotaCambiada(notaAlumno)" />
+                                    </td>
+                                    <td>
+                                        @if (notaAlumno.Valor > 0)
+                                        {
+                                            if (notaAlumno.Valor >= 6)
+                                            {
+                                                <span class="badge bg-success">Aprobado</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger">Desaprobado</span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Sin nota</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-success" 
+                                                @onclick="() => GuardarNota(notaAlumno)"
+                                                title="Guardar nota">
+                                            <i class="bi bi-save"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="badge bg-primary">Total: @notasAlumnos.Count</span>
+                        <span class="badge bg-success ms-2">Notas cargadas: @notasCargadas</span>
+                    </div>
+                    <div>
+                        <button class="btn btn-outline-secondary me-2" @onclick="LimpiarNotas">
+                            <i class="bi bi-eraser me-1"></i> Limpiar Todas
+                        </button>
+                        <button class="btn btn-success" @onclick="GuardarTodas" disabled="@guardando">
+                            <i class="bi bi-save-all me-1"></i> 
+                            @(guardando ? "Guardando..." : "Guardar Todas")
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla estilo planilla (como tu imagen) -->
+        @if (mostrarPlanilla)
+        {
+            <div class="row mt-4">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header bg-info text-white">
+                            <h5 class="mb-0">
+                                <i class="bi bi-table me-2"></i>
+                                PLANILLA DE NOTAS - @asignaturaSeleccionada?.Nombre
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm">
+                                    <thead class="table-dark">
+                                        <tr>
+                                            <th rowspan="2">N°</th>
+                                            <th rowspan="2">Documento</th>
+                                            <th rowspan="2">Apellido y Nombre</th>
+                                            <th colspan="4" class="text-center">TRABAJOS PRÁCTICOS</th>
+                                            <th colspan="3" class="text-center">PARCIALES</th>
+                                            <th rowspan="2">APROBACIÓN</th>
+                                            <th rowspan="2">OBSERVACIONES</th>
+                                        </tr>
+                                        <tr>
+                                            <th>TP 1.0</th>
+                                            <th>TP 2.0</th>
+                                            <th>TP 3.0</th>
+                                            <th>TP 4.0</th>
+                                            <th>PAR 5.0</th>
+                                            <th>PAR 6.0</th>
+                                            <th>PAR 7.0</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var (alumno, index) in alumnosAsignatura.Select((a, i) => (a, i)))
+                                        {
+                                            <tr>
+                                                <td class="text-center">@(index + 1)</td>
+                                                <td>@alumno.CUIL</td>
+                                                <td>
+                                                    <strong>@alumno.Apellido</strong><br />
+                                                    <small>@alumno.Nombre</small>
+                                                </td>
+                                                <!-- TP 1.0-4.0 -->
+                                                @for (int i = 1; i <= 4; i++)
+                                                {
+                                                    <td class="text-center">
+                                                        <input type="number" step="0.1" min="0" max="10" 
+                                                               class="form-control form-control-sm text-center"
+                                                               style="width: 70px; display: inline-block;" />
+                                                    </td>
+                                                }
+                                                <!-- PAR 5.0-7.0 -->
+                                                @for (int i = 5; i <= 7; i++)
+                                                {
+                                                    <td class="text-center">
+                                                        <input type="number" step="0.1" min="0" max="10" 
+                                                               class="form-control form-control-sm text-center"
+                                                               style="width: 70px; display: inline-block;" />
+                                                    </td>
+                                                }
+                                                <td>
+                                                    <select class="form-select form-select-sm">
+                                                        <option value="">-</option>
+                                                        <option value="AUS">AUS</option>
+                                                        <option value="APR">APR</option>
+                                                        <option value="DES">DES</option>
+                                                    </select>
+                                                </td>
+                                                <td>
+                                                    <input type="text" class="form-control form-control-sm" 
+                                                           placeholder="Observaciones..." />
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+
+    <!-- Botones de acción -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between">
+                <div>
+                    <button class="btn btn-outline-info" @onclick="TogglePlanilla">
+                        <i class="bi bi-table me-1"></i>
+                        @(mostrarPlanilla ? "Ocultar Planilla" : "Mostrar Planilla Completa")
+                    </button>
+                </div>
+                <div>
+                    <button class="btn btn-primary me-2" @onclick="IrAVerNotas">
+                        <i class="bi bi-eye me-1"></i> Ver Notas Cargadas
+                    </button>
+                    <button class="btn btn-secondary" @onclick="Volver">
+                        <i class="bi bi-x-circle me-1"></i> Finalizar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int AsignaturaId { get; set; }
+
+    private bool cargando = true;
+    private bool guardando = false;
+    private bool mostrarPlanilla = false;
+    
+    private List<AsignaturaDTO> asignaturas = new();
+    private List<EvaluacionDTO> evaluaciones = new();
+    private List<AlumnoDTO> alumnosAsignatura = new();
+    private List<NotaAlumnoDTO> notasAlumnos = new();
+    
+    private int asignaturaSeleccionadaId = 0;
+    private int _evaluacionSeleccionadaId = 0;
+    private int evaluacionSeleccionadaId
+    {
+        get => _evaluacionSeleccionadaId;
+        set
+        {
+            if (_evaluacionSeleccionadaId != value)
+            {
+                _evaluacionSeleccionadaId = value;
+                _ = CargarNotasEvaluacion();
+            }
+        }
+    }
+    private AsignaturaDTO? asignaturaSeleccionada;
+    private EvaluacionDTO? evaluacionSeleccionada;
+    
+    private int notasCargadas = 0;
+
+    // Clase para manejar notas de alumnos
+    private class NotaAlumnoDTO
+    {
+        public int Id { get; set; } // Id de la nota si existe
+        public int AlumnoId { get; set; }
+        public string AlumnoNombre { get; set; } = string.Empty;
+        public string AlumnoApellido { get; set; } = string.Empty;
+        public string AlumnoDocumento { get; set; } = string.Empty;
+        public decimal Valor { get; set; }
+        public string? Observaciones { get; set; }
+        public int EvaluacionId { get; set; }
+        public bool EsNueva { get; set; } = true;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AsignaturaId > 0)
+        {
+            asignaturaSeleccionadaId = AsignaturaId;
+        }
+        
+        await CargarDatosIniciales();
+    }
+
+    private async Task CargarDatosIniciales()
+    {
+        cargando = true;
+        
+        try
+        {
+            // Cargar asignaturas
+            asignaturas = await AsignaturaService.GetAsignaturas();
+            
+            if (asignaturaSeleccionadaId > 0)
+            {
+                await CargarDatosAsignatura();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando datos iniciales: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task CargarDatosAsignatura()
+    {
+        if (asignaturaSeleccionadaId == 0) return;
+        
+        cargando = true;
+        
+        try
+        {
+            // Cargar datos de la asignatura seleccionada
+            asignaturaSeleccionada = await AsignaturaService.GetAsignatura(asignaturaSeleccionadaId);
+            
+            // Cargar evaluaciones de esta asignatura
+            evaluaciones = await EvaluacionService.GetEvaluacionesByAsignatura(asignaturaSeleccionadaId);
+            
+            // Cargar alumnos de esta asignatura
+            alumnosAsignatura = await AlumnoService.GetAlumnosByAsignatura(asignaturaSeleccionadaId);
+            
+            // Si hay una evaluación seleccionada, cargar sus notas
+            if (evaluacionSeleccionadaId > 0)
+            {
+                await CargarNotasEvaluacion();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando datos de asignatura: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task CargarNotasEvaluacion()
+    {
+        if (evaluacionSeleccionadaId == 0) return;
+        
+        cargando = true;
+        
+        try
+        {
+            evaluacionSeleccionada = evaluaciones.FirstOrDefault(e => e.Id == evaluacionSeleccionadaId);
+            
+            // Cargar notas existentes para esta evaluación
+            var notasExistentes = await NotaService.GetNotasByEvaluacion(evaluacionSeleccionadaId);
+            
+            // Preparar lista de notas para todos los alumnos
+            notasAlumnos = new List<NotaAlumnoDTO>();
+            notasCargadas = 0;
+            
+            foreach (var alumno in alumnosAsignatura)
+            {
+                var notaExistente = notasExistentes.FirstOrDefault(n => n.AlumnoId == alumno.Id);
+                
+                var notaAlumno = new NotaAlumnoDTO
+                {
+                    AlumnoId = alumno.Id,
+                    AlumnoNombre = alumno.Nombre,
+                    AlumnoApellido = alumno.Apellido,
+                    AlumnoDocumento = alumno.CUIL,
+                    EvaluacionId = evaluacionSeleccionadaId,
+                    EsNueva = notaExistente == null
+                };
+                
+                if (notaExistente != null)
+                {
+                    notaAlumno.Id = notaExistente.Id;
+                    notaAlumno.Valor = notaExistente.Valor;
+                    notaAlumno.Observaciones = notaExistente.Observaciones;
+                    notasCargadas++;
+                }
+                
+                notasAlumnos.Add(notaAlumno);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando notas: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private string GetNotaClass(decimal valor)
+    {
+        if (valor >= 8) return "border-success";
+        if (valor >= 6) return "border-warning";
+        if (valor > 0) return "border-danger";
+        return "";
+    }
+
+    private void NotaCambiada(NotaAlumnoDTO notaAlumno)
+    {
+        // Marcar como modificada
+        Console.WriteLine($"Nota cambiada: Alumno {notaAlumno.AlumnoId} = {notaAlumno.Valor}");
+    }
+
+    private async Task GuardarNota(NotaAlumnoDTO notaAlumno)
+    {
+        try
+        {
+            var notaDTO = new NotaCreateDTO
+            {
+                Valor = notaAlumno.Valor,
+                Observaciones = notaAlumno.Observaciones,
+                AlumnoId = notaAlumno.AlumnoId,
+                EvaluacionId = notaAlumno.EvaluacionId,
+                EsTrabajoPractico = evaluacionSeleccionada?.TipoEvaluacionNombre?.Contains("TP") == true
+            };
+            
+            var resultado = await NotaService.CreateOrUpdateNota(notaDTO);
+            
+            if (resultado.Success && resultado.Data != null)
+            {
+                notaAlumno.Id = resultado.Data.Id;
+                notaAlumno.EsNueva = false;
+                
+                if (notaAlumno.Valor > 0) notasCargadas++;
+                
+                await JSRuntime.InvokeVoidAsync("mostrarToast", 
+                    "Nota guardada exitosamente", 
+                    "success");
+            }
+            else
+            {
+                await JSRuntime.InvokeVoidAsync("mostrarToast", 
+                    $"Error: {resultado.Message}", 
+                    "error");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("mostrarToast", 
+                $"Error: {ex.Message}", 
+                "error");
+        }
+    }
+
+    private async Task GuardarTodas()
+    {
+        guardando = true;
+        StateHasChanged();
+        
+        try
+        {
+            int guardadas = 0;
+            
+            foreach (var notaAlumno in notasAlumnos.Where(n => n.Valor > 0))
+            {
+                await GuardarNota(notaAlumno);
+                guardadas++;
+                await Task.Delay(50); // Pequeña pausa para no saturar
+            }
+            
+            await JSRuntime.InvokeVoidAsync("mostrarToast", 
+                $"{guardadas} notas guardadas exitosamente", 
+                "success");
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("mostrarToast", 
+                $"Error: {ex.Message}", 
+                "error");
+        }
+        finally
+        {
+            guardando = false;
+            StateHasChanged();
+        }
+    }
+
+    private void LimpiarNotas()
+    {
+        foreach (var notaAlumno in notasAlumnos)
+        {
+            notaAlumno.Valor = 0;
+            notaAlumno.Observaciones = null;
+        }
+        
+        notasCargadas = 0;
+        StateHasChanged();
+    }
+
+    private void TogglePlanilla()
+    {
+        mostrarPlanilla = !mostrarPlanilla;
+    }
+
+    private void IrAVerNotas()
+    {
+        if (asignaturaSeleccionadaId > 0)
+        {
+            Navigation.NavigateTo($"/notas/ver/{asignaturaSeleccionadaId}");
+        }
+        else
+        {
+            Navigation.NavigateTo("/notas/ver");
+        }
+    }
+
+    private void Volver()
+    {
+        Navigation.NavigateTo("/notas");
+    }
+}

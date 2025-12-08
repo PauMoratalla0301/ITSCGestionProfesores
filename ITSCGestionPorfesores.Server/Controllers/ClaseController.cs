@@ -6,7 +6,7 @@ using ITSCGestionProfesores.Server.Repositorio;
 
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/Clases")]
 public class ClaseController : ControllerBase
 {
     private readonly IClaseRepositorio _repositorio;

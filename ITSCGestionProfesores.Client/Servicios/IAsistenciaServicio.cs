@@ -1,12 +1,17 @@
-﻿using ITSCGestionProfesores.Shared.DTO;
+﻿using ITSCGestionProfesores.Shared;
+using ITSCGestionProfesores.Shared.DTO;
 
-namespace ITSCGestionProfesores.Client.Servicios
+namespace ITSCGestionProfesores.Client.Services
 {
-    public interface IAsistenciaServicio : IServicioBase<AsistenciaDTO>
+    public interface IAsistenciaService
     {
-        Task<HttpRespuesta<List<AsistenciaDTO>>> GetByAlumnoId(int alumnoId);
-        Task<HttpRespuesta<List<AsistenciaDTO>>> GetByClaseId(int claseId);
-        Task<HttpRespuesta<List<AsistenciaDTO>>> GetByEstado(string estado);
-        Task<HttpRespuesta<List<AsistenciaDTO>>> GetByAlumnoAndClase(int alumnoId, int claseId);
+        Task<List<AsistenciaDTO>> GetAsistencias();
+        Task<AsistenciaDTO> GetAsistencia(int id);
+        Task<ResponseDTO<AsistenciaDTO>> CreateAsistencia(AsistenciaCreateDTO asistencia);
+        Task<ResponseDTO<AsistenciaDTO>> UpdateAsistencia(int id, AsistenciaUpdateDTO asistencia);
+        Task<bool> DeleteAsistencia(int id);
+        Task<List<AsistenciaDTO>> GetAsistenciasByClase(int claseId);
+        Task<List<AsistenciaDTO>> GetAsistenciasByAlumno(int alumnoId);
+        Task<ResponseDTO<List<AsistenciaDTO>>> CreateMultipleAsistencias(List<AsistenciaCreateDTO> asistencias);
     }
 }

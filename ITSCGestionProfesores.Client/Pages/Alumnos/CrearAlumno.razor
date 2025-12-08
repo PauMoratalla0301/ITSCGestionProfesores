@@ -1,0 +1,150 @@
+﻿@page "/alumnos/nuevo"
+@using ITSCGestionProfesores.Client.Services
+@using ITSCGestionProfesores.Shared.DTO
+@inject IAlumnoService AlumnoService
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Nuevo Alumno</PageTitle>
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-person-plus me-2"></i>
+                        NUEVO ALUMNO
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="@alumno" OnValidSubmit="@GuardarAlumno">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">CUIL *</label>
+                                <InputText @bind-Value="alumno.CUIL" class="form-control" />
+                                <ValidationMessage For="@(() => alumno.CUIL)" />
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Apellido *</label>
+                                <InputText @bind-Value="alumno.Apellido" class="form-control" />
+                                <ValidationMessage For="@(() => alumno.Apellido)" />
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Nombre *</label>
+                                <InputText @bind-Value="alumno.Nombre" class="form-control" />
+                                <ValidationMessage For="@(() => alumno.Nombre)" />
+                            </div>
+
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">Sexo *</label>
+                                <select @bind="alumno.Sexo" class="form-select">
+                                    <option value="">Seleccionar</option>
+                                    <option value="Masculino">Masculino</option>
+                                    <option value="Femenino">Femenino</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
+                                <ValidationMessage For="@(() => alumno.Sexo)" />
+                            </div>
+
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">Edad *</label>
+                                <InputNumber @bind-Value="alumno.Edad" class="form-control" />
+                                <ValidationMessage For="@(() => alumno.Edad)" />
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Fecha de Nacimiento *</label>
+                                <InputDate @bind-Value="alumno.FechaNacimiento" class="form-control" />
+                                <ValidationMessage For="@(() => alumno.FechaNacimiento)" />
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">País *</label>
+                                <InputText @bind-Value="alumno.Pais" class="form-control" />
+                                <ValidationMessage For="@(() => alumno.Pais)" />
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Provincia *</label>
+                                <InputText @bind-Value="alumno.Provincia" class="form-control" />
+                                <ValidationMessage For="@(() => alumno.Provincia)" />
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Departamento *</label>
+                                <InputText @bind-Value="alumno.Departamento" class="form-control" />
+                                <ValidationMessage For="@(() => alumno.Departamento)" />
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Título Base *</label>
+                                <InputText @bind-Value="alumno.TituloBase" class="form-control" />
+                                <ValidationMessage For="@(() => alumno.TituloBase)" />
+                            </div>
+                        </div>
+
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <div class="d-flex justify-content-between">
+                                    <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                                        <i class="bi bi-x-circle me-1"></i> Cancelar
+                                    </button>
+                                    <button type="submit" class="btn btn-success" disabled="@guardando">
+                                        <i class="bi bi-check-circle me-1"></i>
+                                        @(guardando ? "Guardando..." : "Guardar Alumno")
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private AlumnoCreateDTO alumno = new();
+    private bool guardando = false;
+
+    private async Task GuardarAlumno()
+    {
+        guardando = true;
+
+        try
+        {
+            var resultado = await AlumnoService.CreateAlumno(alumno);
+
+            if (resultado.Success)
+            {
+                // Mostrar mensaje de éxito
+                await JSRuntime.InvokeVoidAsync("alert", "Alumno creado exitosamente");
+                Navigation.NavigateTo("/alumnos");
+            }
+            else
+            {
+                await JSRuntime.InvokeVoidAsync("alert", $"Error: {resultado.Message}");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("alert", $"Error: {ex.Message}");
+        }
+        finally
+        {
+            guardando = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Cancelar()
+    {
+        Navigation.NavigateTo("/alumnos");
+    }
+}

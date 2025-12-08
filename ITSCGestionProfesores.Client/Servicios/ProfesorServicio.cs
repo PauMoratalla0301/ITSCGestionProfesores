@@ -85,4 +85,16 @@ public class ProfesorServicio : IProfesorServicio
     {
         return await _httpServicio.Get<List<ProfesorDTO>>($"{_urlBase}/GetByEspecialidad/{especialidad}");
     }
+
+    public async Task<List<ProfesorDTO>> GetProfesores()
+    {
+        var respuesta = await GetAll();
+        return respuesta.Exitoso && respuesta.Respuesta != null ? respuesta.Respuesta : new List<ProfesorDTO>();
+    }
+
+    public async Task<ProfesorDTO> GetProfesor(int id)
+    {
+        var respuesta = await GetById(id);
+        return respuesta.Exitoso && respuesta.Respuesta != null ? respuesta.Respuesta : null;
+    }
 }

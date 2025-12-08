@@ -1,13 +1,14 @@
-﻿using ITSCGestionProfesores.Shared.DTO;
+﻿using ITSCGestionProfesores.Shared;
+using ITSCGestionProfesores.Shared.DTO;
 
-namespace ITSCGestionProfesores.Client.Servicios
+namespace ITSCGestionProfesores.Client.Services
 {
-    public interface IEvaluacionServicio : IServicioBase<EvaluacionDTO>
+    public interface IEvaluacionService
     {
-        Task<HttpRespuesta<EvaluacionDTO>> GetByFolio(string folio);
-        Task<HttpRespuesta<List<EvaluacionDTO>>> GetByAsignaturaId(int asignaturaId);
-        Task<HttpRespuesta<List<EvaluacionDTO>>> GetByTipoEvaluacionId(int tipoEvaluacionId);
-        Task<HttpRespuesta<List<EvaluacionDTO>>> GetByFecha(DateTime fecha);
-        Task<HttpRespuesta<List<EvaluacionDTO>>> GetBySedeId(int? sedeId);
+        Task<List<EvaluacionDTO>> GetEvaluaciones();
+        Task<EvaluacionDTO> GetEvaluacion(int id);
+        Task<List<EvaluacionDTO>> GetEvaluacionesByAsignatura(int asignaturaId);
+        Task<List<EvaluacionDTO>> GetEvaluacionesByTipo(int tipoEvaluacionId);
+        Task<List<TipoEvaluacionDTO>> GetTiposEvaluacion();
     }
 }

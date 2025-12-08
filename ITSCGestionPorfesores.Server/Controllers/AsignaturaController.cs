@@ -7,7 +7,7 @@ using ITSCGestionProfesores.Server.Repositorio;
 namespace ITSCGestionProfesores.Server.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/Asignaturas")]
     public class AsignaturaController : ControllerBase
     {
         private readonly IAsignaturaRepositorio _repositorio;

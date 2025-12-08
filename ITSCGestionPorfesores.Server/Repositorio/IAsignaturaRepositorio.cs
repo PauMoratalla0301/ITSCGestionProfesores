@@ -7,5 +7,6 @@ namespace ITSCGestionProfesores.Server.Repositorio
         Task<Asignatura?> SelectByCodigo(string codigo);
         Task<List<Asignatura>> SelectByProfesorId(int profesorId);
         Task<List<Asignatura>> SelectByCargaHoraria(int cargaHoraria);
+        Task SelectByProfesor(int profesorId);
     }
 }

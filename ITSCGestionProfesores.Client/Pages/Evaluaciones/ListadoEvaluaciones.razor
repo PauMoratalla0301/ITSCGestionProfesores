@@ -1,0 +1,404 @@
+﻿@page "/evaluaciones"
+@page "/evaluaciones/asignatura/{asignaturaId:int}"
+@using ITSCGestionProfesores.Client.Services
+@using ITSCGestionProfesores.Client.Servicios
+@using ITSCGestionProfesores.Shared.DTO
+@inject IEvaluacionService EvaluacionService
+@inject IAsignaturaService AsignaturaService
+@inject NavigationManager Navigation
+
+<PageTitle>Evaluaciones</PageTitle>
+
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="bi bi-clipboard-check me-2"></i>
+                        GESTIÓN DE EVALUACIONES
+                    </h4>
+                    <div>
+                        <button class="btn btn-light btn-sm me-2" @onclick="Refrescar">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                        <button class="btn btn-success btn-sm" @onclick="NuevaEvaluacion">
+                            <i class="bi bi-plus-circle me-1"></i> Nueva
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Filtros -->
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Asignatura:</label>
+                            <select @bind="asignaturaFiltroId" class="form-select">
+                                <option value="0">Todas las asignaturas</option>
+                                @foreach (var asignatura in asignaturas)
+                                {
+                                    <option value="@asignatura.Id">@asignatura.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Tipo:</label>
+                            <select @bind="tipoFiltroId" class="form-select">
+                                <option value="0">Todos los tipos</option>
+                                @foreach (var tipo in tiposEvaluacion)
+                                {
+                                    <option value="@tipo.Id">@tipo.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha:</label>
+                            <input type="date" class="form-control" @bind="fechaFiltro" @bind:event="onchange" />
+                        </div>
+                    </div>
+
+                    @if (asignaturaFiltroId > 0)
+                    {
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle me-2"></i>
+                            Mostrando evaluaciones de: <strong>@asignaturaSeleccionada?.Nombre</strong>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenido -->
+    <div class="row">
+        <div class="col-12">
+            @if (cargando)
+            {
+                <div class="text-center my-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                    <p class="mt-2">Cargando evaluaciones...</p>
+                </div>
+            }
+            else if (!evaluacionesFiltradas.Any())
+            {
+                <div class="alert alert-warning text-center">
+                    <i class="bi bi-clipboard-x me-2"></i>
+                    No hay evaluaciones programadas
+                </div>
+            }
+            else
+            {
+                <!-- Vista tipo calendario -->
+                <div class="row">
+                    @foreach (var evaluacion in evaluacionesFiltradas.OrderBy(e => e.Fecha))
+                    {
+                        <div class="col-md-6 mb-4">
+                            <div class="card h-100 @GetCardBorderClass(evaluacion.TipoEvaluacionNombre)">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h5 class="card-title mb-0">@evaluacion.Nombre</h5>
+                                        <small class="text-muted">
+                                            <i class="bi bi-calendar me-1"></i>
+                                            @evaluacion.Fecha.ToString("dd/MM/yyyy")
+                                        </small>
+                                    </div>
+                                    <span class="badge @GetTipoBadgeClass(evaluacion.TipoEvaluacionNombre)">
+                                        @evaluacion.TipoEvaluacionNombre
+                                    </span>
+                                </div>
+                                <div class="card-body">
+                                    <p class="card-text">
+                                        <i class="bi bi-book me-2 text-muted"></i>
+                                        <strong>Asignatura:</strong> @GetNombreAsignatura(evaluacion.AsignaturaId)
+                                    </p>
+                                    @if (!string.IsNullOrEmpty(evaluacion.Descripcion))
+                                    {
+                                        <p class="card-text">
+                                            <i class="bi bi-text-paragraph me-2 text-muted"></i>
+                                            @TruncarTexto(evaluacion.Descripcion, 100)
+                                        </p>
+                                    }
+                                    @if (!string.IsNullOrEmpty(evaluacion.Folio))
+                                    {
+                                        <p class="card-text">
+                                            <i class="bi bi-file-text me-2 text-muted"></i>
+                                            <strong>Folio:</strong> @evaluacion.Folio
+                                        </p>
+                                    }
+                                </div>
+                                <div class="card-footer bg-transparent">
+                                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                        <button class="btn btn-sm btn-outline-primary me-2" 
+                                                @onclick="() => CargarNotas(evaluacion.Id)"
+                                                title="Cargar notas">
+                                            <i class="bi bi-clipboard-data"></i> Notas
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-info me-2" 
+                                                @onclick="() => VerDetalle(evaluacion.Id)"
+                                                title="Ver detalles">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-warning" 
+                                                @onclick="() => EditarEvaluacion(evaluacion.Id)"
+                                                title="Editar">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- Próximas evaluaciones -->
+                <div class="row mt-4">
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">Próximas Evaluaciones</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Fecha</th>
+                                                <th>Evaluación</th>
+                                                <th>Asignatura</th>
+                                                <th>Tipo</th>
+                                                <th>Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var eval in evaluacionesFiltradas
+                                                .Where(e => e.Fecha >= DateTime.Today)
+                                                .OrderBy(e => e.Fecha)
+                                                .Take(10))
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        @eval.Fecha.ToString("dd/MM")
+                                                        <br />
+                                                        <small class="text-muted">@eval.Fecha.ToString("ddd")</small>
+                                                    </td>
+                                                    <td>@eval.Nombre</td>
+                                                    <td>@GetNombreAsignatura(eval.AsignaturaId)</td>
+                                                    <td>
+                                                        <span class="badge @GetTipoBadgeClass(eval.TipoEvaluacionNombre)">
+                                                            @eval.TipoEvaluacionNombre
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <button class="btn btn-sm btn-outline-primary" 
+                                                                @onclick="() => CargarNotas(eval.Id)">
+                                                            Notas
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">Resumen por Tipo</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="list-group list-group-flush">
+                                    @foreach (var grupo in evaluacionesFiltradas
+                                        .GroupBy(e => e.TipoEvaluacionNombre)
+                                        .OrderByDescending(g => g.Count()))
+                                    {
+                                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                                            <span>@grupo.Key</span>
+                                            <span class="badge @GetTipoBadgeClass(grupo.Key) rounded-pill">
+                                                @grupo.Count()
+                                            </span>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int AsignaturaId { get; set; }
+
+    private bool cargando = true;
+    private List<EvaluacionDTO> todasLasEvaluaciones = new();
+    private List<EvaluacionDTO> evaluacionesFiltradas = new();
+    private List<AsignaturaDTO> asignaturas = new();
+    private List<TipoEvaluacionDTO> tiposEvaluacion = new();
+    private AsignaturaDTO? asignaturaSeleccionada;
+    
+    // Filtros
+    private int asignaturaFiltroId = 0;
+    private int tipoFiltroId = 0;
+    private DateTime? fechaFiltro = null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AsignaturaId > 0)
+        {
+            asignaturaFiltroId = AsignaturaId;
+        }
+        
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        
+        try
+        {
+            // Cargar datos en paralelo
+            var evaluacionesTask = EvaluacionService.GetEvaluaciones();
+            var asignaturasTask = AsignaturaService.GetAsignaturas();
+            // Nota: Necesitarías crear ITipoEvaluacionService
+            // var tiposTask = TipoEvaluacionService.GetTiposEvaluacion();
+            
+            await Task.WhenAll(evaluacionesTask, asignaturasTask);
+            
+            todasLasEvaluaciones = await evaluacionesTask;
+            asignaturas = await asignaturasTask;
+            // tiposEvaluacion = await tiposTask;
+            
+            if (asignaturaFiltroId > 0)
+            {
+                asignaturaSeleccionada = asignaturas.FirstOrDefault(a => a.Id == asignaturaFiltroId);
+            }
+            
+            await CargarEvaluaciones();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando datos: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task CargarEvaluaciones()
+    {
+        try
+        {
+            if (asignaturaFiltroId > 0)
+            {
+                // Cargar evaluaciones por asignatura
+                evaluacionesFiltradas = await EvaluacionService.GetEvaluacionesByAsignatura(asignaturaFiltroId);
+            }
+            else
+            {
+                // Cargar todas las evaluaciones
+                evaluacionesFiltradas = todasLasEvaluaciones;
+            }
+            
+            AplicarFiltros();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando evaluaciones: {ex.Message}");
+        }
+    }
+
+    private void AplicarFiltros()
+    {
+        var query = evaluacionesFiltradas.AsEnumerable();
+
+        // Filtrar por tipo
+        if (tipoFiltroId > 0)
+        {
+            query = query.Where(e => e.TipoEvaluacionId == tipoFiltroId);
+        }
+
+        // Filtrar por fecha
+        if (fechaFiltro.HasValue)
+        {
+            query = query.Where(e => e.Fecha.Date == fechaFiltro.Value.Date);
+        }
+
+        evaluacionesFiltradas = query.ToList();
+    }
+
+    private string GetNombreAsignatura(int asignaturaId)
+    {
+        return asignaturas.FirstOrDefault(a => a.Id == asignaturaId)?.Nombre ?? "N/A";
+    }
+
+    private string GetCardBorderClass(string tipo)
+    {
+        return tipo switch
+        {
+            "TP" or "Trabajo Práctico" => "border-primary",
+            "Parcial" => "border-warning",
+            "Final" => "border-danger",
+            "Recuperatorio" => "border-info",
+            _ => ""
+        };
+    }
+
+    private string GetTipoBadgeClass(string tipo)
+    {
+        return tipo switch
+        {
+            "TP" or "Trabajo Práctico" => "bg-primary",
+            "Parcial" => "bg-warning",
+            "Final" => "bg-danger",
+            "Recuperatorio" => "bg-info",
+            _ => "bg-secondary"
+        };
+    }
+
+    private string TruncarTexto(string texto, int maxLength)
+    {
+        if (string.IsNullOrEmpty(texto)) return string.Empty;
+        return texto.Length <= maxLength ? texto : texto.Substring(0, maxLength) + "...";
+    }
+
+    private void CargarNotas(int evaluacionId)
+    {
+        // Primero obtener la asignatura de esta evaluación
+        var evaluacion = evaluacionesFiltradas.FirstOrDefault(e => e.Id == evaluacionId);
+        if (evaluacion != null)
+        {
+            Navigation.NavigateTo($"/notas/cargar/{evaluacion.AsignaturaId}?evaluacionId={evaluacionId}");
+        }
+    }
+
+    private void VerDetalle(int evaluacionId)
+    {
+        // Implementar según necesites
+        Console.WriteLine($"Ver detalle evaluación {evaluacionId}");
+    }
+
+    private void EditarEvaluacion(int evaluacionId)
+    {
+        // Implementar según necesites
+        Console.WriteLine($"Editar evaluación {evaluacionId}");
+    }
+
+    private void NuevaEvaluacion()
+    {
+        Navigation.NavigateTo("/evaluaciones/nueva");
+    }
+
+    private async Task Refrescar()
+    {
+        await CargarDatos();
+    }
+}

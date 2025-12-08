@@ -5,7 +5,7 @@ using ITSCGestionProfesores.Shared.DTO;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/Evaluaciones")]
 public class EvaluacionController : ControllerBase
 {
     private readonly IEvaluacionRepositorio _repositorio;

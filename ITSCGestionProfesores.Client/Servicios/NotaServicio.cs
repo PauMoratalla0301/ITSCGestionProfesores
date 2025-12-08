@@ -1,92 +1,203 @@
-﻿using ITSCGestionProfesores.Client.Servicios;
+﻿using System.Net.Http.Json;
+using ITSCGestionProfesores.Shared;
 using ITSCGestionProfesores.Shared.DTO;
-using System.Text.Json;
 
-public class NotaServicio : INotaServicio
+namespace ITSCGestionProfesores.Client.Services
 {
-    private readonly IHttpServicio _httpServicio;
-    private readonly string _urlBase = "api/nota";
-
-    public NotaServicio(IHttpServicio httpServicio)
+    public class NotaService : INotaService
     {
-        _httpServicio = httpServicio;
-    }
+        private readonly HttpClient _http;
+        private readonly string _apiBase = "api/nota";
 
-    public async Task<HttpRespuesta<List<NotaDTO>>> GetAll()
-    {
-        return await _httpServicio.Get<List<NotaDTO>>(_urlBase);
-    }
-
-    public async Task<HttpRespuesta<NotaDTO>> GetById(int id)
-    {
-        return await _httpServicio.Get<NotaDTO>($"{_urlBase}/{id}");
-    }
-
-    public async Task<HttpRespuesta<int>> Create(NotaDTO entidad)
-    {
-        var crearDTO = new CrearNotaDTO
+        public NotaService(HttpClient http)
         {
-            Valor = entidad.Valor,
-            Observaciones = entidad.Observaciones,
-            AlumnoId = entidad.AlumnoId,
-            EvaluacionId = entidad.EvaluacionId,
-            EsTrabajoPractico = entidad.EsTrabajoPractico
-        };
-
-        var resultado = await _httpServicio.Post<CrearNotaDTO>(_urlBase, crearDTO);
-
-        if (resultado.Exitoso && resultado.Respuesta is JsonElement jsonElement && jsonElement.TryGetInt32(out int idCreado))
-        {
-            return new HttpRespuesta<int>(idCreado, false, resultado.HttpResponseMessage);
+            _http = http;
         }
 
-        return new HttpRespuesta<int>(0, true, resultado.HttpResponseMessage, resultado.ObtenerMensajeError());
-    }
-
-    public async Task<HttpRespuesta<bool>> Update(int id, NotaDTO entidad)
-    {
-        var actualizarDTO = new ActualizarNotaDTO
+        public async Task<List<NotaDTO>> GetNotas()
         {
-            Id = id,
-            Valor = entidad.Valor,
-            Observaciones = entidad.Observaciones,
-            AlumnoId = entidad.AlumnoId,
-            EvaluacionId = entidad.EvaluacionId,
-            EsTrabajoPractico = entidad.EsTrabajoPractico
-        };
+            try
+            {
+                var response = await _http.GetFromJsonAsync<ResponseDTO<List<NotaDTO>>>($"{_apiBase}");
+                return response?.Data ?? new List<NotaDTO>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al obtener notas: {ex.Message}");
+                return new List<NotaDTO>();
+            }
+        }
 
-        var resultado = await _httpServicio.Put<ActualizarNotaDTO>($"{_urlBase}/{id}", actualizarDTO);
-        return new HttpRespuesta<bool>(resultado.Exitoso, resultado.Error, resultado.HttpResponseMessage);
-    }
+        public async Task<NotaDTO> GetNota(int id)
+        {
+            try
+            {
+                var response = await _http.GetFromJsonAsync<ResponseDTO<NotaDTO>>($"{_apiBase}/{id}");
+                return response?.Data ?? new NotaDTO();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al obtener nota: {ex.Message}");
+                return new NotaDTO();
+            }
+        }
 
-    public async Task<HttpRespuesta<bool>> Delete(int id)
-    {
-        var resultado = await _httpServicio.Delete($"{_urlBase}/{id}");
-        return new HttpRespuesta<bool>(resultado.Exitoso, resultado.Error, resultado.HttpResponseMessage);
-    }
+        public async Task<ResponseDTO<NotaDTO>> CreateNota(NotaCreateDTO nota)
+        {
+            try
+            {
+                var response = await _http.PostAsJsonAsync($"{_apiBase}", nota);
+                return await response.Content.ReadFromJsonAsync<ResponseDTO<NotaDTO>>()
+                    ?? new ResponseDTO<NotaDTO> { Success = false, Message = "Error en la respuesta" };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseDTO<NotaDTO>
+                {
+                    Success = false,
+                    Message = $"Error: {ex.Message}"
+                };
+            }
+        }
 
-    public async Task<HttpRespuesta<bool>> Existe(int id)
-    {
-        return await _httpServicio.Get<bool>($"{_urlBase}/existe/{id}");
-    }
+        public async Task<ResponseDTO<NotaDTO>> UpdateNota(int id, NotaUpdateDTO nota)
+        {
+            try
+            {
+                var response = await _http.PutAsJsonAsync($"{_apiBase}/{id}", nota);
+                return await response.Content.ReadFromJsonAsync<ResponseDTO<NotaDTO>>()
+                    ?? new ResponseDTO<NotaDTO> { Success = false, Message = "Error en la respuesta" };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseDTO<NotaDTO>
+                {
+                    Success = false,
+                    Message = $"Error: {ex.Message}"
+                };
+            }
+        }
 
-    public async Task<HttpRespuesta<List<NotaDTO>>> GetByAlumnoId(int alumnoId)
-    {
-        return await _httpServicio.Get<List<NotaDTO>>($"{_urlBase}/GetByAlumno/{alumnoId}");
-    }
+        public async Task<bool> DeleteNota(int id)
+        {
+            try
+            {
+                var response = await _http.DeleteAsync($"{_apiBase}/{id}");
+                return response.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al eliminar nota: {ex.Message}");
+                return false;
+            }
+        }
 
-    public async Task<HttpRespuesta<List<NotaDTO>>> GetByEvaluacionId(int evaluacionId)
-    {
-        return await _httpServicio.Get<List<NotaDTO>>($"{_urlBase}/GetByEvaluacion/{evaluacionId}");
-    }
+        public async Task<List<NotaDTO>> GetNotasByAlumno(int alumnoId)
+        {
+            try
+            {
+                var response = await _http.GetFromJsonAsync<ResponseDTO<List<NotaDTO>>>($"{_apiBase}/alumno/{alumnoId}");
+                return response?.Data ?? new List<NotaDTO>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al obtener notas por alumno: {ex.Message}");
+                return new List<NotaDTO>();
+            }
+        }
 
-    public async Task<HttpRespuesta<List<NotaDTO>>> GetByEsTrabajoPractico(bool esTrabajoPractico)
-    {
-        return await _httpServicio.Get<List<NotaDTO>>($"{_urlBase}/GetByEsTrabajoPractico/{esTrabajoPractico}");
-    }
+        public async Task<List<NotaDTO>> GetNotasByAsignatura(int asignaturaId)
+        {
+            try
+            {
+                var response = await _http.GetFromJsonAsync<ResponseDTO<List<NotaDTO>>>($"{_apiBase}/asignatura/{asignaturaId}");
+                return response?.Data ?? new List<NotaDTO>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al obtener notas por asignatura: {ex.Message}");
+                return new List<NotaDTO>();
+            }
+        }
 
-    public async Task<HttpRespuesta<List<NotaDTO>>> GetByAlumnoAndEvaluacion(int alumnoId, int evaluacionId)
-    {
-        return await _httpServicio.Get<List<NotaDTO>>($"{_urlBase}/GetByAlumnoAndEvaluacion/{alumnoId}/{evaluacionId}");
+        public async Task<List<NotaDTO>> GetNotasByEvaluacion(int evaluacionId)
+        {
+            try
+            {
+                var response = await _http.GetFromJsonAsync<ResponseDTO<List<NotaDTO>>>($"{_apiBase}/evaluacion/{evaluacionId}");
+                return response?.Data ?? new List<NotaDTO>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al obtener notas por evaluación: {ex.Message}");
+                return new List<NotaDTO>();
+            }
+        }
+
+        public async Task<List<NotaDTO>> GetNotasByAlumnoAsignatura(int alumnoId, int asignaturaId)
+        {
+            try
+            {
+                var response = await _http.GetFromJsonAsync<ResponseDTO<List<NotaDTO>>>($"{_apiBase}/alumno/{alumnoId}/asignatura/{asignaturaId}");
+                return response?.Data ?? new List<NotaDTO>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al obtener notas por alumno y asignatura: {ex.Message}");
+                return new List<NotaDTO>();
+            }
+        }
+
+        public async Task<ResponseDTO<NotaDTO>> CreateOrUpdateNota(NotaCreateDTO nota)
+        {
+            try
+            {
+                // Primero buscar si ya existe una nota para este alumno y evaluación
+                var notasExistentes = await GetNotasByEvaluacion(nota.EvaluacionId);
+                var notaExistente = notasExistentes.FirstOrDefault(n => n.AlumnoId == nota.AlumnoId);
+
+                if (notaExistente != null)
+                {
+                    // Actualizar nota existente
+                    return await UpdateNota(notaExistente.Id, new NotaUpdateDTO
+                    {
+                        Valor = nota.Valor,
+                        Observaciones = nota.Observaciones,
+                        EsTrabajoPractico = nota.EsTrabajoPractico
+                    });
+                }
+                else
+                {
+                    // Crear nueva nota
+                    return await CreateNota(nota);
+                }
+            }
+            catch (Exception ex)
+            {
+                return new ResponseDTO<NotaDTO>
+                {
+                    Success = false,
+                    Message = $"Error: {ex.Message}"
+                };
+            }
+        }
+
+        public async Task<ResponseDTO<List<NotaDTO>>> CreateMultipleNotas(List<NotaCreateDTO> notas)
+        {
+            try
+            {
+                var response = await _http.PostAsJsonAsync($"{_apiBase}/bulk", notas);
+                return await response.Content.ReadFromJsonAsync<ResponseDTO<List<NotaDTO>>>()
+                    ?? new ResponseDTO<List<NotaDTO>> { Success = false, Message = "Error en la respuesta" };
+            }
+            catch (Exception ex)
+            {
+                return new ResponseDTO<List<NotaDTO>>
+                {
+                    Success = false,
+                    Message = $"Error: {ex.Message}"
+                };
+            }
+        }
     }
 }

@@ -1,12 +1,14 @@
-﻿using ITSCGestionProfesores.Shared.DTO;
+﻿using ITSCGestionProfesores.Shared;
+using ITSCGestionProfesores.Shared.DTO;
 
-namespace ITSCGestionProfesores.Client.Servicios
+namespace ITSCGestionProfesores.Client.Services
 {
-    public interface IClaseServicio : IServicioBase<ClaseDTO>
+    public interface IClaseService
     {
-        Task<HttpRespuesta<List<ClaseDTO>>> GetByAsignaturaId(int asignaturaId);
-        Task<HttpRespuesta<List<ClaseDTO>>> GetByProfesorId(int profesorId);
-        Task<HttpRespuesta<List<ClaseDTO>>> GetByFecha(DateTime fecha);
-        Task<HttpRespuesta<ClaseDTO>> GetByFolio(int? folio);
+        Task<List<ClaseDTO>> GetClases();
+        Task<ClaseDTO> GetClase(int id);
+        Task<List<ClaseDTO>> GetClasesByAsignatura(int asignaturaId);
+        Task<List<ClaseDTO>> GetClasesByFecha(DateTime fecha);
+        Task<List<ClaseDTO>> GetClasesByProfesor(int profesorId);
     }
 }

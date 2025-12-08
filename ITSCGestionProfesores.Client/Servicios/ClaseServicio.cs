@@ -1,100 +1,47 @@
-﻿using ITSCGestionProfesores.Client.Servicios;
+﻿using System.Net.Http.Json;
+using ITSCGestionProfesores.Shared;
 using ITSCGestionProfesores.Shared.DTO;
-using System.Text.Json;
 
-public class ClaseServicio : IClaseServicio
+namespace ITSCGestionProfesores.Client.Services
 {
-    private readonly IHttpServicio _httpServicio;
-    private readonly string _urlBase = "api/clase";
-
-    public ClaseServicio(IHttpServicio httpServicio)
+    public class ClaseService : IClaseService
     {
-        _httpServicio = httpServicio;
-    }
+        private readonly HttpClient _http;
+        private readonly string _apiBase = "api/clases";
 
-    public async Task<HttpRespuesta<List<ClaseDTO>>> GetAll()
-    {
-        return await _httpServicio.Get<List<ClaseDTO>>(_urlBase);
-    }
-
-    public async Task<HttpRespuesta<ClaseDTO>> GetById(int id)
-    {
-        return await _httpServicio.Get<ClaseDTO>($"{_urlBase}/{id}");
-    }
-
-    public async Task<HttpRespuesta<int>> Create(ClaseDTO entidad)
-    {
-        var crearDTO = new CrearClaseDTO
+        public ClaseService(HttpClient http)
         {
-            Fecha = entidad.Fecha,
-            HoraInicio = entidad.HoraInicio,
-            HoraFin = entidad.HoraFin,
-            Observaciones = entidad.Observaciones,
-            Aula = entidad.Aula,
-            AsignaturaId = entidad.AsignaturaId,
-            ProfesorId = entidad.ProfesorId,
-            Folio = entidad.Folio,
-            NumeroClase = entidad.NumeroClase
-        };
-
-        var resultado = await _httpServicio.Post<CrearClaseDTO>(_urlBase, crearDTO);
-
-        if (resultado.Exitoso && resultado.Respuesta is JsonElement jsonElement && jsonElement.TryGetInt32(out int idCreado))
-        {
-            return new HttpRespuesta<int>(idCreado, false, resultado.HttpResponseMessage);
+            _http = http;
         }
 
-        return new HttpRespuesta<int>(0, true, resultado.HttpResponseMessage, resultado.ObtenerMensajeError());
-    }
-
-    public async Task<HttpRespuesta<bool>> Update(int id, ClaseDTO entidad)
-    {
-        var actualizarDTO = new ActualizarClaseDTO
+        public async Task<List<ClaseDTO>> GetClases()
         {
-            Id = id,
-            Fecha = entidad.Fecha,
-            HoraInicio = entidad.HoraInicio,
-            HoraFin = entidad.HoraFin,
-            Observaciones = entidad.Observaciones,
-            Aula = entidad.Aula,
-            AsignaturaId = entidad.AsignaturaId,
-            ProfesorId = entidad.ProfesorId,
-            Folio = entidad.Folio,
-            NumeroClase = entidad.NumeroClase
-        };
+            var response = await _http.GetFromJsonAsync<ResponseDTO<List<ClaseDTO>>>($"{_apiBase}");
+            return response?.Data ?? new List<ClaseDTO>();
+        }
 
-        var resultado = await _httpServicio.Put<ActualizarClaseDTO>($"{_urlBase}/{id}", actualizarDTO);
-        return new HttpRespuesta<bool>(resultado.Exitoso, resultado.Error, resultado.HttpResponseMessage);
-    }
+        public async Task<ClaseDTO> GetClase(int id)
+        {
+            var response = await _http.GetFromJsonAsync<ResponseDTO<ClaseDTO>>($"{_apiBase}/{id}");
+            return response?.Data ?? new ClaseDTO();
+        }
 
-    public async Task<HttpRespuesta<bool>> Delete(int id)
-    {
-        var resultado = await _httpServicio.Delete($"{_urlBase}/{id}");
-        return new HttpRespuesta<bool>(resultado.Exitoso, resultado.Error, resultado.HttpResponseMessage);
-    }
+        public async Task<List<ClaseDTO>> GetClasesByAsignatura(int asignaturaId)
+        {
+            var response = await _http.GetFromJsonAsync<ResponseDTO<List<ClaseDTO>>>($"{_apiBase}/asignatura/{asignaturaId}");
+            return response?.Data ?? new List<ClaseDTO>();
+        }
 
-    public async Task<HttpRespuesta<bool>> Existe(int id)
-    {
-        return await _httpServicio.Get<bool>($"{_urlBase}/existe/{id}");
-    }
+        public async Task<List<ClaseDTO>> GetClasesByFecha(DateTime fecha)
+        {
+            var response = await _http.GetFromJsonAsync<ResponseDTO<List<ClaseDTO>>>($"{_apiBase}/fecha/{fecha:yyyy-MM-dd}");
+            return response?.Data ?? new List<ClaseDTO>();
+        }
 
-    public async Task<HttpRespuesta<List<ClaseDTO>>> GetByAsignaturaId(int asignaturaId)
-    {
-        return await _httpServicio.Get<List<ClaseDTO>>($"{_urlBase}/GetByAsignatura/{asignaturaId}");
-    }
-
-    public async Task<HttpRespuesta<List<ClaseDTO>>> GetByProfesorId(int profesorId)
-    {
-        return await _httpServicio.Get<List<ClaseDTO>>($"{_urlBase}/GetByProfesor/{profesorId}");
-    }
-
-    public async Task<HttpRespuesta<List<ClaseDTO>>> GetByFecha(DateTime fecha)
-    {
-        return await _httpServicio.Get<List<ClaseDTO>>($"{_urlBase}/GetByFecha/{fecha:yyyy-MM-dd}");
-    }
-
-    public async Task<HttpRespuesta<ClaseDTO>> GetByFolio(int? folio)
-    {
-        return await _httpServicio.Get<ClaseDTO>($"{_urlBase}/GetByFolio/{folio}");
+        public async Task<List<ClaseDTO>> GetClasesByProfesor(int profesorId)
+        {
+            var response = await _http.GetFromJsonAsync<ResponseDTO<List<ClaseDTO>>>($"{_apiBase}/profesor/{profesorId}");
+            return response?.Data ?? new List<ClaseDTO>();
+        }
     }
 }

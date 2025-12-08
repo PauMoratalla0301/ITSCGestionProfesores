@@ -1,119 +1,115 @@
-﻿using AutoMapper;
+﻿using Microsoft.AspNetCore.Mvc;
 using ITSCGestionProfesores.BD.Data.Entity;
-using ITSCGestionProfesores.Server.Repositorio;
 using ITSCGestionProfesores.Shared.DTO;
-using Microsoft.AspNetCore.Mvc;
+using AutoMapper;
+using ITSCGestionProfesores.Server.Repositorio;
+using ITSCGestionProfesores.Shared;
 
 [ApiController]
 [Route("api/[controller]")]
-public class NotaController : ControllerBase
+public class AsignaturaController : ControllerBase
 {
-    private readonly INotaRepositorio _repositorio;
+    private readonly IAsignaturaRepositorio _repositorio;
     private readonly IMapper _mapper;
+    private readonly ILogger<AsignaturaController> _logger;
 
-    public NotaController(INotaRepositorio repositorio, IMapper mapper)
+    public AsignaturaController(IAsignaturaRepositorio repositorio,
+                               IMapper mapper,
+                               ILogger<AsignaturaController> logger)
     {
         _repositorio = repositorio;
         _mapper = mapper;
+        _logger = logger;
     }
 
+    // GET: api/asignatura
     [HttpGet]
-    public async Task<ActionResult<List<Nota>>> Get()
+    public async Task<ActionResult<ResponseDTO<List<AsignaturaDTO>>>> Get()
     {
-        return await _repositorio.Select();
+        try
+        {
+            var asignaturas = await _repositorio.Select();
+            var asignaturasDTO = _mapper.Map<List<AsignaturaDTO>>(asignaturas);
+
+            return Ok(new ResponseDTO<List<AsignaturaDTO>>
+            {
+                Success = true,
+                Data = asignaturasDTO,
+                Message = "Asignaturas obtenidas correctamente"
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al obtener asignaturas");
+            return StatusCode(500, new ResponseDTO<List<AsignaturaDTO>>
+            {
+                Success = false,
+                Message = "Error interno del servidor"
+            });
+        }
     }
 
+    // GET: api/asignatura/5
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<Nota>> Get(int id)
-    {
-        Nota? nota = await _repositorio.SelectById(id);
-        if (nota == null)
-        {
-            return NotFound();
-        }
-        return nota;
-    }
-
-    [HttpGet("GetByAlumno/{alumnoId:int}")]
-    public async Task<ActionResult<List<Nota>>> GetByAlumno(int alumnoId)
-    {
-        return await _repositorio.SelectByAlumnoId(alumnoId);
-    }
-
-    [HttpGet("GetByEvaluacion/{evaluacionId:int}")]
-    public async Task<ActionResult<List<Nota>>> GetByEvaluacion(int evaluacionId)
-    {
-        return await _repositorio.SelectByEvaluacionId(evaluacionId);
-    }
-
-    [HttpGet("existe/{id:int}")]
-    public async Task<ActionResult<bool>> Existe(int id)
-    {
-        var existe = await _repositorio.Existe(id);
-        return existe;
-    }
-
-    [HttpPost]
-    public async Task<ActionResult<int>> Post(CrearNotaDTO entidadDTO)
+    public async Task<ActionResult<ResponseDTO<AsignaturaDTO>>> Get(int id)
     {
         try
         {
-            Nota entidad = _mapper.Map<Nota>(entidadDTO);
-            return await _repositorio.Insert(entidad);
+            var asignatura = await _repositorio.SelectById(id);
+            if (asignatura == null)
+            {
+                return NotFound(new ResponseDTO<AsignaturaDTO>
+                {
+                    Success = false,
+                    Message = $"Asignatura con ID {id} no encontrada"
+                });
+            }
+
+            var asignaturaDTO = _mapper.Map<AsignaturaDTO>(asignatura);
+
+            return Ok(new ResponseDTO<AsignaturaDTO>
+            {
+                Success = true,
+                Data = asignaturaDTO,
+                Message = "Asignatura obtenida correctamente"
+            });
         }
-        catch (Exception err)
+        catch (Exception ex)
         {
-            return BadRequest(err.Message);
+            _logger.LogError(ex, "Error al obtener asignatura");
+            return StatusCode(500, new ResponseDTO<AsignaturaDTO>
+            {
+                Success = false,
+                Message = "Error interno del servidor"
+            });
         }
     }
 
-    [HttpPut("{id:int}")]
-    public async Task<ActionResult> Put(int id, [FromBody] Nota entidad)
+    // GET: api/asignatura/profesor/5
+    [HttpGet("profesor/{profesorId:int}")]
+    public async Task<ActionResult<ResponseDTO<List<AsignaturaDTO>>>> GetByProfesor(int profesorId)
     {
-        if (id != entidad.Id)
-        {
-            return BadRequest("Datos Incorrectos");
-        }
-        var nota = await _repositorio.SelectById(id);
-
-        if (nota == null)
-        {
-            return NotFound("No existe la nota buscada.");
-        }
-
-        nota.Valor = entidad.Valor;
-        nota.Observaciones = entidad.Observaciones;
-        nota.AlumnoId = entidad.AlumnoId;
-        nota.EvaluacionId = entidad.EvaluacionId;
-        nota.EsTrabajoPractico = entidad.EsTrabajoPractico;
-        nota.Activo = entidad.Activo;
-
         try
         {
-            await _repositorio.Update(id, nota);
-            return Ok();
-        }
-        catch (Exception e)
-        {
-            return BadRequest(e.Message);
-        }
-    }
+            // Asumiendo que tu repositorio tiene este método
+            var asignaturas = await _repositorio.SelectByProfesorId(profesorId);
+            var asignaturasDTO = _mapper.Map<List<AsignaturaDTO>>(asignaturas);
 
-    [HttpDelete("{id:int}")]
-    public async Task<ActionResult> Delete(int id)
-    {
-        var existe = await _repositorio.Existe(id);
-        if (!existe)
-        {
-            return NotFound($"La nota {id} no existe.");
+            return Ok(new ResponseDTO<List<AsignaturaDTO>>
+            {
+                Success = true,
+                Data = asignaturasDTO,
+                Message = "Asignaturas obtenidas correctamente"
+            });
         }
-        if (await _repositorio.Delete(id))
+        catch (Exception ex)
         {
-            return Ok();
-        }
-        else
-        {
-            return BadRequest();
+            _logger.LogError(ex, "Error al obtener asignaturas por profesor");
+            return StatusCode(500, new ResponseDTO<List<AsignaturaDTO>>
+            {
+                Success = false,
+                Message = "Error interno del servidor"
+            });
         }
     }
 }

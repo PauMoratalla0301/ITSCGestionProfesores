@@ -19,10 +19,10 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddDbContext<Context>(op => op.UseSqlServer("name=conn"));
 
-// ... el resto del código permanece igual ...
+
 builder.Services.AddAutoMapper(typeof(Program));
 
-
+builder.Services.AddScoped(typeof(IRepositorioGenerico<>), typeof(RepositorioGenerico<>));
 builder.Services.AddScoped<IProfesorRepositorio, ProfesorRepositorio>();
 builder.Services.AddScoped<IAsignaturaRepositorio, AsignaturaRepositorio>();
 builder.Services.AddScoped<IAlumnoRepositorio, AlumnoRepositorio>();
@@ -36,6 +36,19 @@ builder.Services.AddScoped<ISedeRepositorio, SedeRepositorio>();
 builder.Services.AddScoped<IInscripcionRepositorio, InscripcionRepositorio>();
 builder.Services.AddScoped<IEvaluacionFinalRepositorio, EvaluacionFinalRepositorio>();
 //---------------------------------------------------------------------------------------------------
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowBlazorClient",
+        builder =>
+        {
+            builder.WithOrigins("http://localhost:7065", "https://localhost:7065")
+                   .AllowAnyMethod()
+                   .AllowAnyHeader()
+                   .AllowCredentials();
+        });
+});
+
 //Construcción de la aplicación
 var app = builder.Build();
 

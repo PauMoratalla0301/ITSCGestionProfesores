@@ -1,0 +1,209 @@
+﻿@page "/alumnos/{id:int}"
+@using ITSCGestionProfesores.Client.Services
+@using ITSCGestionProfesores.Shared.DTO
+@inject IAlumnoService AlumnoService
+@inject INotaService NotaService
+@inject NavigationManager Navigation
+
+<PageTitle>Detalle del Alumno</PageTitle>
+
+@if (cargando)
+{
+    <div class="text-center my-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Cargando...</span>
+        </div>
+    </div>
+}
+else if (alumno == null)
+{
+    <div class="alert alert-danger">
+        Alumno no encontrado
+    </div>
+}
+else
+{
+    <div class="container-fluid">
+        <!-- Header -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0">
+                            <i class="bi bi-person-badge me-2"></i>
+                            DETALLE DEL ALUMNO
+                        </h4>
+                        <div>
+                            <button class="btn btn-light btn-sm me-2" @onclick="Editar">
+                                <i class="bi bi-pencil"></i> Editar
+                            </button>
+                            <button class="btn btn-light btn-sm" @onclick="Volver">
+                                <i class="bi bi-arrow-left"></i> Volver
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3 text-center">
+                                <div class="mb-3">
+                                    <i class="bi bi-person-circle" style="font-size: 5rem; color: #6c757d;"></i>
+                                </div>
+                                <h5>@alumno.Apellido, @alumno.Nombre</h5>
+                                <p class="text-muted">ID: @alumno.Id</p>
+                            </div>
+                            <div class="col-md-9">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <p><strong>CUIL:</strong> @alumno.CUIL</p>
+                                        <p>
+                                            <strong>Sexo:</strong>
+                                            <span class="badge bg-info">@alumno.Sexo</span>
+                                        </p>
+                                        <p><strong>Edad:</strong> @alumno.Edad años</p>
+                                        <p>
+                                            <strong>Fecha Nacimiento:</strong>
+                                            @alumno.FechaNacimiento.ToString("dd/MM/yyyy")
+                                        </p>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <p><strong>País:</strong> @alumno.Pais</p>
+                                        <p><strong>Provincia:</strong> @alumno.Provincia</p>
+                                        <p><strong>Departamento:</strong> @alumno.Departamento</p>
+                                        <p><strong>Título Base:</strong> @alumno.TituloBase</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pestañas -->
+        <div class="row">
+            <div class="col-12">
+                <ul class="nav nav-tabs" id="alumnoTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="notas-tab" data-bs-toggle="tab"
+                                data-bs-target="#notas" type="button" role="tab">
+                            <i class="bi bi-journal-text me-1"></i> Notas
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="asistencias-tab" data-bs-toggle="tab"
+                                data-bs-target="#asistencias" type="button" role="tab">
+                            <i class="bi bi-calendar-check me-1"></i> Asistencias
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="inscripciones-tab" data-bs-toggle="tab"
+                                data-bs-target="#inscripciones" type="button" role="tab">
+                            <i class="bi bi-book me-1"></i> Inscripciones
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content p-3 border border-top-0 rounded-bottom" id="alumnoTabContent">
+                    <!-- Pestaña Notas -->
+                    <div class="tab-pane fade show active" id="notas" role="tabpanel">
+                        <h5>Historial de Notas</h5>
+                        @if (notas.Any())
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Evaluación</th>
+                                            <th>Nota</th>
+                                            <th>Fecha</th>
+                                            <th>Observaciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var nota in notas)
+                                        {
+                                            <tr>
+                                                <td>@nota.EvaluacionNombre</td>
+                                                <td>
+                                                    <span class="badge @(nota.Valor >= 6 ? "bg-success" : "bg-danger")">
+                                                        @nota.Valor.ToString("0.00")
+                                                    </span>
+                                                </td>
+                                                <td>@nota.FechaRegistro.ToString("dd/MM/yyyy")</td>
+                                                <td>@(nota.Observaciones ?? "-")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-info">
+                                No hay notas registradas para este alumno
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Pestaña Asistencias -->
+                    <div class="tab-pane fade" id="asistencias" role="tabpanel">
+                        <h5>Registro de Asistencias</h5>
+                        <p class="text-muted">Funcionalidad en desarrollo...</p>
+                    </div>
+
+                    <!-- Pestaña Inscripciones -->
+                    <div class="tab-pane fade" id="inscripciones" role="tabpanel">
+                        <h5>Asignaturas Inscritas</h5>
+                        <p class="text-muted">Funcionalidad en desarrollo...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private bool cargando = true;
+    private AlumnoDTO? alumno;
+    private List<NotaDTO> notas = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+
+        try
+        {
+            alumno = await AlumnoService.GetAlumno(Id);
+            if (alumno != null)
+            {
+                notas = await NotaService.GetNotasByAlumno(Id);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando datos: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Editar()
+    {
+        Navigation.NavigateTo($"/alumnos/editar/{Id}");
+    }
+
+    private void Volver()
+    {
+        Navigation.NavigateTo("/alumnos");
+    }
+}

@@ -1,0 +1,420 @@
+﻿@page "/clases"
+@page "/clases/asignatura/{asignaturaId:int}"
+@using ITSCGestionProfesores.Client.Services
+@using ITSCGestionProfesores.Shared.DTO
+@inject IClaseService ClaseService
+@inject IAsignaturaService AsignaturaService
+@inject NavigationManager Navigation
+
+<PageTitle>Clases</PageTitle>
+
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="bi bi-calendar-week me-2"></i>
+                        LISTADO DE CLASES
+                    </h4>
+                    <div>
+                        <button class="btn btn-light btn-sm me-2" @onclick="Refrescar">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                        <button class="btn btn-success btn-sm" @onclick="NuevaClase">
+                            <i class="bi bi-plus-circle me-1"></i> Nueva Clase
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Filtros -->
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Asignatura:</label>
+                            <select @bind="asignaturaFiltroId" class="form-select" @bind="CargarClases">
+                                <option value="0">Todas las asignaturas</option>
+                                @foreach (var asignatura in asignaturas)
+                                {
+                                    <option value="@asignatura.Id">@asignatura.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha desde:</label>
+                            <input type="date" class="form-control" @bind="fechaDesde" 
+                                   @bind="AplicarFiltros" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha hasta:</label>
+                            <input type="date" class="form-control" @bind="fechaHasta" 
+                                   @bind="AplicarFiltros" />
+                        </div>
+                    </div>
+
+                    @if (asignaturaFiltroId > 0)
+                    {
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle me-2"></i>
+                            Mostrando clases de: <strong>@asignaturaSeleccionada?.Nombre</strong>
+                            @if (fechaDesde.HasValue || fechaHasta.HasValue)
+                            {
+                                <span class="ms-3">
+                                    <i class="bi bi-calendar me-1"></i>
+                                    @(fechaDesde?.ToString("dd/MM/yyyy") ?? "Inicio") - 
+                                    @(fechaHasta?.ToString("dd/MM/yyyy") ?? "Hoy")
+                                </span>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenido -->
+    <div class="row">
+        <div class="col-12">
+            @if (cargando)
+            {
+                <div class="text-center my-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                    <p class="mt-2">Cargando clases...</p>
+                </div>
+            }
+            else if (!clasesFiltradas.Any())
+            {
+                <div class="alert alert-warning text-center">
+                    <i class="bi bi-calendar-x me-2"></i>
+                    No hay clases programadas con los filtros aplicados
+                </div>
+            }
+            else
+            {
+                <!-- Vista tipo calendario -->
+                <div class="card">
+                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-list-task me-2"></i>
+                            CLASES PROGRAMADAS
+                        </h5>
+                        <span class="badge bg-primary">Total: @clasesFiltradas.Count</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="80">Fecha</th>
+                                        <th width="100">Horario</th>
+                                        <th>Asignatura</th>
+                                        <th>Aula</th>
+                                        <th>Profesor</th>
+                                        <th width="100">Clase N°</th>
+                                        <th width="120">Asistencia</th>
+                                        <th width="100">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var clase in clasesFiltradas.OrderBy(c => c.Fecha).ThenBy(c => c.HoraInicio))
+                                    {
+                                        <tr>
+                                            <td>
+                                                <strong>@clase.Fecha.ToString("dd/MM")</strong>
+                                                <br />
+                                                <small class="text-muted">@clase.Fecha.ToString("ddd")</small>
+                                            </td>
+                                            <td>
+                                                @clase.HoraInicio.ToString(@"hh\:mm") - @clase.HoraFin.ToString(@"hh\:mm")
+                                            </td>
+                                            <td>
+                                                <strong>@clase.AsignaturaNombre</strong>
+                                                @if (!string.IsNullOrEmpty(clase.Observaciones))
+                                                {
+                                                    <br />
+                                                    <small class="text-muted" title="@clase.Observaciones">
+                                                        @TruncarTexto(clase.Observaciones, 50)
+                                                    </small>
+                                                }
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-secondary">@clase.Aula</span>
+                                            </td>
+                                            <td>@clase.ProfesorNombre</td>
+                                            <td class="text-center">
+                                                @if (clase.NumeroClase.HasValue)
+                                                {
+                                                    <span class="badge bg-info">@clase.NumeroClase</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">-</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (clase.Fecha.Date < DateTime.Today)
+                                                {
+                                                    <button class="btn btn-sm btn-outline-success w-100" 
+                                                            @onclick="() => VerAsistencia(clase.Id)">
+                                                        <i class="bi bi-check-square me-1"></i> Ver
+                                                    </button>
+                                                }
+                                                else if (clase.Fecha.Date == DateTime.Today)
+                                                {
+                                                    <button class="btn btn-sm btn-success w-100" 
+                                                            @onclick="() => TomarAsistencia(clase.Id)">
+                                                        <i class="bi bi-check-circle me-1"></i> Tomar
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary">Programada</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm" role="group">
+                                                    <button class="btn btn-outline-info" 
+                                                            @onclick="() => VerDetalle(clase.Id)"
+                                                            title="Ver detalles">
+                                                        <i class="bi bi-eye"></i>
+                                                    </button>
+                                                    <button class="btn btn-outline-warning" 
+                                                            @onclick="() => EditarClase(clase.Id)"
+                                                            title="Editar">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resumen por día -->
+                <div class="row mt-4">
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">Resumen por Fecha</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    @foreach (var grupo in clasesFiltradas
+                                        .GroupBy(c => c.Fecha.Date)
+                                        .OrderBy(g => g.Key)
+                                        .Take(5))
+                                    {
+                                        <div class="col-md-6 mb-3">
+                                            <div class="card border-primary">
+                                                <div class="card-header bg-primary text-white py-2">
+                                                    <strong>@grupo.Key.ToString("dddd, dd/MM")</strong>
+                                                </div>
+                                                <div class="card-body py-2">
+                                                    @foreach (var clase in grupo.OrderBy(c => c.HoraInicio))
+                                                    {
+                                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                                            <div>
+                                                                <small>@clase.HoraInicio.ToString(@"hh\:mm")</small>
+                                                                <span class="ms-2">@clase.AsignaturaNombre</span>
+                                                            </div>
+                                                            <span class="badge bg-secondary">@clase.Aula</span>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">Estadísticas</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="list-group list-group-flush">
+                                    <div class="list-group-item d-flex justify-content-between">
+                                        <span>Total clases:</span>
+                                        <span class="fw-bold">@clasesFiltradas.Count</span>
+                                    </div>
+                                    <div class="list-group-item d-flex justify-content-between">
+                                        <span>Hoy:</span>
+                                        <span class="fw-bold text-primary">@clasesHoy</span>
+                                    </div>
+                                    <div class="list-group-item d-flex justify-content-between">
+                                        <span>Esta semana:</span>
+                                        <span class="fw-bold text-info">@clasesSemana</span>
+                                    </div>
+                                    <div class="list-group-item d-flex justify-content-between">
+                                        <span>Distintas aulas:</span>
+                                        <span class="fw-bold text-success">@aulasDistintas</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int AsignaturaId { get; set; }
+
+    private bool cargando = true;
+    private List<ClaseDTO> todasLasClases = new();
+    private List<ClaseDTO> clasesFiltradas = new();
+    private List<AsignaturaDTO> asignaturas = new();
+    private AsignaturaDTO? asignaturaSeleccionada;
+    
+    // Filtros
+    private int asignaturaFiltroId = 0;
+    private DateTime? fechaDesde = DateTime.Now.AddDays(-7);
+    private DateTime? fechaHasta = DateTime.Now.AddDays(30);
+    
+    // Estadísticas
+    private int clasesHoy = 0;
+    private int clasesSemana = 0;
+    private int aulasDistintas = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AsignaturaId > 0)
+        {
+            asignaturaFiltroId = AsignaturaId;
+        }
+        
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        
+        try
+        {
+            // Cargar datos en paralelo
+            var clasesTask = ClaseService.GetClases();
+            var asignaturasTask = AsignaturaService.GetAsignaturas();
+            
+            await Task.WhenAll(clasesTask, asignaturasTask);
+            
+            todasLasClases = await clasesTask;
+            asignaturas = await asignaturasTask;
+            
+            if (asignaturaFiltroId > 0)
+            {
+                asignaturaSeleccionada = asignaturas.FirstOrDefault(a => a.Id == asignaturaFiltroId);
+            }
+            
+            await CargarClases();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando datos: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task CargarClases()
+    {
+        try
+        {
+            if (asignaturaFiltroId > 0)
+            {
+                // Cargar clases por asignatura
+                clasesFiltradas = await ClaseService.GetClasesByAsignatura(asignaturaFiltroId);
+            }
+            else
+            {
+                // Cargar todas las clases
+                clasesFiltradas = todasLasClases;
+            }
+            
+            AplicarFiltros();
+            CalcularEstadisticas();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando clases: {ex.Message}");
+        }
+    }
+
+    private void AplicarFiltros()
+    {
+        var query = clasesFiltradas.AsEnumerable();
+
+        // Filtrar por fecha
+        if (fechaDesde.HasValue)
+        {
+            query = query.Where(c => c.Fecha.Date >= fechaDesde.Value.Date);
+        }
+        if (fechaHasta.HasValue)
+        {
+            query = query.Where(c => c.Fecha.Date <= fechaHasta.Value.Date);
+        }
+
+        clasesFiltradas = query.ToList();
+    }
+
+    private void CalcularEstadisticas()
+    {
+        var hoy = DateTime.Today;
+        var inicioSemana = hoy.AddDays(-(int)hoy.DayOfWeek);
+        var finSemana = inicioSemana.AddDays(6);
+        
+        clasesHoy = clasesFiltradas.Count(c => c.Fecha.Date == hoy);
+        clasesSemana = clasesFiltradas.Count(c => c.Fecha.Date >= inicioSemana && c.Fecha.Date <= finSemana);
+        aulasDistintas = clasesFiltradas.Select(c => c.Aula).Distinct().Count();
+    }
+
+    private string TruncarTexto(string texto, int maxLength)
+    {
+        if (string.IsNullOrEmpty(texto)) return string.Empty;
+        return texto.Length <= maxLength ? texto : texto.Substring(0, maxLength) + "...";
+    }
+
+    private void TomarAsistencia(int claseId)
+    {
+        Navigation.NavigateTo($"/asistencia/clase/{claseId}");
+    }
+
+    private void VerAsistencia(int claseId)
+    {
+        Navigation.NavigateTo($"/asistencia/ver/{claseId}");
+    }
+
+    private void VerDetalle(int claseId)
+    {
+        // Implementar según necesites
+        Console.WriteLine($"Ver detalle clase {claseId}");
+    }
+
+    private void EditarClase(int claseId)
+    {
+        // Implementar según necesites
+        Console.WriteLine($"Editar clase {claseId}");
+    }
+
+    private void NuevaClase()
+    {
+        Navigation.NavigateTo("/clases/nueva");
+    }
+
+    private async Task Refrescar()
+    {
+        await CargarDatos();
+    }
+}
