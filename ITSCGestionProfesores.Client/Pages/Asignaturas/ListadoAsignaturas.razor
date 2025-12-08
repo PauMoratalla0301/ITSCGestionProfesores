@@ -105,6 +105,11 @@
                                 </div>
                                 <div class="card-footer bg-transparent">
                                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                        <button class="btn btn-sm btn-outline-success me-2"
+                                                @onclick="() => InscribirAlumnos(asignatura.Id)"
+                                                title="Inscribir alumnos">
+                                            <i class="bi bi-person-plus"></i>
+                                        </button>
                                         <button class="btn btn-sm btn-outline-primary me-2" 
                                                 @onclick="() => VerNotas(asignatura.Id)"
                                                 title="Cargar notas">
@@ -334,7 +339,10 @@
             await JSRuntime.InvokeVoidAsync("mostrarToast", $"Error: {ex.Message}", "error");
         }
     }
-
+    private void InscribirAlumnos(int asignaturaId)
+    {
+        Navigation.NavigateTo($"/inscripciones/asignatura/{asignaturaId}");
+    }
     private void GenerarReporte()
     {
         // Implementar generación de PDF

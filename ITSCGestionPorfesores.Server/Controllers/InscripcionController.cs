@@ -1,8 +1,14 @@
 ﻿using AutoMapper;
+using ITSCGestionProfesores.BD.Data;
 using ITSCGestionProfesores.BD.Data.Entity;
 using ITSCGestionProfesores.Server.Repositorio;
 using ITSCGestionProfesores.Shared.DTO;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -10,11 +16,62 @@ public class InscripcionController : ControllerBase
 {
     private readonly IInscripcionRepositorio _repositorio;
     private readonly IMapper _mapper;
+    private readonly Context _context;
 
-    public InscripcionController(IInscripcionRepositorio repositorio, IMapper mapper)
+    public InscripcionController(IInscripcionRepositorio repositorio, IMapper mapper, Context context)
     {
         _repositorio = repositorio;
         _mapper = mapper;
+        _context = context;
+    }
+
+    [HttpGet("asignatura/{asignaturaId}/alumnos")]
+    public async Task<ActionResult<IEnumerable<AlumnoDTO>>> GetAlumnosByAsignatura(int asignaturaId)
+    {
+        try
+        {
+            Console.WriteLine($"🔍 [SERVER] Buscando alumnos para asignaturaId: {asignaturaId}");
+
+            // Buscar la asignatura con sus inscripciones y alumnos
+            var asignatura = await _context.Asignaturas
+                .Include(a => a.Inscripciones)
+                    .ThenInclude(i => i.Alumno)
+                .FirstOrDefaultAsync(a => a.Id == asignaturaId);
+
+            if (asignatura == null)
+            {
+                Console.WriteLine($"❌ [SERVER] Asignatura no encontrada: {asignaturaId}");
+                return NotFound(new { message = "Asignatura no encontrada" });
+            }
+
+            Console.WriteLine($"✅ [SERVER] Asignatura encontrada: {asignatura.Nombre}");
+            Console.WriteLine($"✅ [SERVER] Inscripciones encontradas: {asignatura.Inscripciones?.Count ?? 0}");
+
+            // Mapear alumnos a DTOs
+            var alumnosDTO = asignatura.Inscripciones
+                .Where(i => i.Alumno != null)
+                .Select(i => new AlumnoDTO
+                {
+                    Id = i.Alumno.Id,
+                    CUIL = i.Alumno.CUIL,
+                    Apellido = i.Alumno.Apellido,
+                    Nombre = i.Alumno.Nombre,
+                    Edad = i.Alumno.Edad,
+                    Sexo = i.Alumno.Sexo,
+                    Provincia = i.Alumno.Provincia,
+                    FechaNacimiento = i.Alumno.FechaNacimiento
+                })
+                .ToList();
+
+            Console.WriteLine($"✅ [SERVER] Alumnos mapeados: {alumnosDTO.Count}");
+            return Ok(alumnosDTO);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"❌ [SERVER ERROR] GetAlumnosByAsignatura: {ex.Message}");
+            Console.WriteLine($"❌ [SERVER STACK] {ex.StackTrace}");
+            return StatusCode(500, new { message = $"Error interno del servidor: {ex.Message}" });
+        }
     }
 
     [HttpGet]

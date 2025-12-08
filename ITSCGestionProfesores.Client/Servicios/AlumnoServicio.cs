@@ -92,16 +92,55 @@ namespace ITSCGestionProfesores.Client.Services
             }
         }
 
+        //public async Task<List<AlumnoDTO>> GetAlumnosByAsignatura(int asignaturaId)
+        //{
+        //    try
+        //    {
+        //        var response = await _http.GetFromJsonAsync<ResponseDTO<List<AlumnoDTO>>>($"{_apiBase}/asignatura/{asignaturaId}");
+        //        return response?.Data ?? new List<AlumnoDTO>();
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        Console.WriteLine($"Error al obtener alumnos por asignatura: {ex.Message}");
+        //        return new List<AlumnoDTO>();
+        //    }
+        //}
         public async Task<List<AlumnoDTO>> GetAlumnosByAsignatura(int asignaturaId)
         {
             try
             {
-                var response = await _http.GetFromJsonAsync<ResponseDTO<List<AlumnoDTO>>>($"{_apiBase}/asignatura/{asignaturaId}");
-                return response?.Data ?? new List<AlumnoDTO>();
+                Console.WriteLine($"🔍 GetAlumnosByAsignatura llamado para: {asignaturaId}");
+
+                // TEMPORAL: Para hacer funcionar la toma de asistencia AHORA
+                // 1. Obtener todos los alumnos
+                var todosAlumnos = await GetAlumnos();
+
+                // 2. Si hay alumnos, devolverlos (temporal)
+                if (todosAlumnos.Any())
+                {
+                    Console.WriteLine($"✅ Devolviendo {todosAlumnos.Count} alumnos (temporal)");
+                    return todosAlumnos;
+                }
+
+                // 3. Datos de prueba si no hay alumnos
+                Console.WriteLine("⚠️ Usando datos de prueba");
+                return new List<AlumnoDTO>
+                {
+                new() {
+                       Id = 1,
+                       CUIL = "634836487",
+                       Apellido = "ALMADA",
+                       Nombre = "FLORENCIA",
+                       Edad = 28,
+                       Sexo = "FEMENINO",
+                       Provincia = "CORDOBA",
+                       FechaNacimiento = new DateTime(2000, 9, 21)
+                      }
+                };
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error al obtener alumnos por asignatura: {ex.Message}");
+                Console.WriteLine($"❌ Error: {ex.Message}");
                 return new List<AlumnoDTO>();
             }
         }

@@ -1,0 +1,246 @@
+﻿@page "/inscripciones/asignatura/{AsignaturaId}"
+@using ITSCGestionProfesores.Client.Services
+@using ITSCGestionProfesores.Client.Servicios
+@using ITSCGestionProfesores.Shared.DTO
+@* @inject IInscripcionServicio InscripcionServicio *@
+@inject IAlumnoService AlumnoService
+@inject IAsignaturaService AsignaturaService
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Inscripción de Alumnos</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="bi bi-person-plus me-2"></i>
+                        INSCRIBIR ALUMNOS
+                    </h4>
+                    <button class="btn btn-light btn-sm" @onclick="Volver">
+                        <i class="bi bi-arrow-left"></i> Volver
+                    </button>
+                </div>
+                <div class="card-body">
+                    @if (asignatura != null)
+                    {
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <h5>@asignatura.Nombre</h5>
+                                <p class="text-muted mb-0">Código: @asignatura.Codigo</p>
+                            </div>
+                            <div class="col-md-6 text-end">
+                                <p class="mb-0"><strong>Alumnos inscritos:</strong> @alumnosInscritos.Count</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Columna de alumnos disponibles -->
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-people me-2"></i>
+                        ALUMNOS DISPONIBLES
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <input type="text" class="form-control" placeholder="Buscar alumno..."
+                               @bind="busquedaAlumno" @oninput="OnBuscarAlumno" />
+                    </div>
+
+                    <div class="list-group" style="max-height: 400px; overflow-y: auto;">
+                        @foreach (var alumno in alumnosDisponibles)
+                        {
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">@alumno.Apellido, @alumno.Nombre</h6>
+                                    <small class="text-muted">CUIL: @alumno.CUIL</small>
+                                </div>
+                                <button class="btn btn-sm btn-outline-primary"
+                                        @onclick="() => InscribirAlumno(alumno.Id)">
+                                    <i class="bi bi-plus-circle"></i> Inscribir
+                                </button>
+                            </div>
+                        }
+
+                        @if (!alumnosDisponibles.Any())
+                        {
+                            <div class="text-center py-3 text-muted">
+                                <i class="bi bi-people display-6"></i>
+                                <p class="mt-2">No hay alumnos disponibles</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Columna de alumnos inscritos -->
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-check2-circle me-2"></i>
+                        ALUMNOS INSCRITOS (@alumnosInscritos.Count)
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="list-group" style="max-height: 400px; overflow-y: auto;">
+                        @foreach (var alumno in alumnosInscritos)
+                        {
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">@alumno.Apellido, @alumno.Nombre</h6>
+                                    <small class="text-muted">CUIL: @alumno.CUIL</small>
+                                </div>
+                                <button class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => EliminarInscripcion(alumno.Id)">
+                                    <i class="bi bi-trash"></i> Quitar
+                                </button>
+                            </div>
+                        }
+
+                        @if (!alumnosInscritos.Any())
+                        {
+                            <div class="text-center py-3 text-muted">
+                                <i class="bi bi-people display-6"></i>
+                                <p class="mt-2">No hay alumnos inscritos</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int AsignaturaId { get; set; }
+
+    private AsignaturaDTO? asignatura;
+    private List<AlumnoDTO> todosAlumnos = new();
+    private List<AlumnoDTO> alumnosInscritos = new();
+    private List<AlumnoDTO> alumnosDisponibles = new();
+    private string busquedaAlumno = string.Empty;
+    private System.Threading.Timer? searchTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        // Cargar asignatura
+        asignatura = await AsignaturaService.GetAsignatura(AsignaturaId);
+
+        // Cargar todos los alumnos
+        todosAlumnos = await AlumnoService.GetAlumnos();
+
+        // Cargar alumnos ya inscritos (necesitarás implementar este método)
+        // alumnosInscritos = await InscripcionService.GetAlumnosInscritos(AsignaturaId);
+
+        // TEMPORAL: Para pruebas, asume que no hay inscritos
+        alumnosInscritos = new List<AlumnoDTO>();
+
+        ActualizarListas();
+    }
+
+    private void ActualizarListas()
+    {
+        // Alumnos disponibles son los que NO están inscritos
+        var inscritosIds = alumnosInscritos.Select(a => a.Id).ToHashSet();
+
+        alumnosDisponibles = todosAlumnos
+            .Where(a => !inscritosIds.Contains(a.Id))
+            .Where(a => string.IsNullOrEmpty(busquedaAlumno) ||
+                       a.Apellido.Contains(busquedaAlumno, StringComparison.OrdinalIgnoreCase) ||
+                       a.Nombre.Contains(busquedaAlumno, StringComparison.OrdinalIgnoreCase) ||
+                       a.CUIL.Contains(busquedaAlumno))
+            .ToList();
+    }
+
+    private async Task InscribirAlumno(int alumnoId)
+    {
+        try
+        {
+            // Aquí llamarías al servicio de inscripciones
+            // await InscripcionService.InscribirAlumno(alumnoId, AsignaturaId);
+
+            // TEMPORAL: Mover alumno de disponible a inscrito
+            var alumno = todosAlumnos.FirstOrDefault(a => a.Id == alumnoId);
+            if (alumno != null)
+            {
+                alumnosInscritos.Add(alumno);
+                ActualizarListas();
+
+                await JSRuntime.InvokeVoidAsync("mostrarToast",
+                    "Alumno inscrito correctamente", "success");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("mostrarToast",
+                $"Error: {ex.Message}", "error");
+        }
+    }
+
+    private async Task EliminarInscripcion(int alumnoId)
+    {
+        try
+        {
+            // Aquí llamarías al servicio de inscripciones
+            // await InscripcionService.EliminarInscripcion(alumnoId, AsignaturaId);
+
+            // TEMPORAL: Mover alumno de inscrito a disponible
+            var alumno = alumnosInscritos.FirstOrDefault(a => a.Id == alumnoId);
+            if (alumno != null)
+            {
+                alumnosInscritos.Remove(alumno);
+                ActualizarListas();
+
+                await JSRuntime.InvokeVoidAsync("mostrarToast",
+                    "Alumno removido correctamente", "success");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JSRuntime.InvokeVoidAsync("mostrarToast",
+                $"Error: {ex.Message}", "error");
+        }
+    }
+
+    private void OnBuscarAlumno(ChangeEventArgs e)
+    {
+        busquedaAlumno = e.Value?.ToString() ?? string.Empty;
+
+        searchTimer?.Dispose();
+        searchTimer = new System.Threading.Timer(async _ =>
+        {
+            await InvokeAsync(() =>
+            {
+                ActualizarListas();
+                StateHasChanged();
+            });
+        }, null, 300, Timeout.Infinite);
+    }
+
+    private void Volver()
+    {
+        Navigation.NavigateTo("/asignaturas");
+    }
+
+    public void Dispose()
+    {
+        searchTimer?.Dispose();
+    }
+}

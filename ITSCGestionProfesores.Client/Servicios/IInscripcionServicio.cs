@@ -1,4 +1,5 @@
-﻿using ITSCGestionProfesores.Shared.DTO;
+﻿using ITSCGestionProfesores.Shared;
+using ITSCGestionProfesores.Shared.DTO;
 
 namespace ITSCGestionProfesores.Client.Servicios
 {

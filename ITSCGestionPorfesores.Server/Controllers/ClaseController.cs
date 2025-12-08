@@ -11,6 +11,7 @@ public class ClaseController : ControllerBase
 {
     private readonly IClaseRepositorio _repositorio;
     private readonly IMapper _mapper;
+    
 
     public ClaseController(IClaseRepositorio repositorio, IMapper mapper)
     {
@@ -19,39 +20,86 @@ public class ClaseController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<Clase>>> Get()
+    public async Task<ActionResult<List<ClaseDTO>>> Get()
     {
-        return await _repositorio.Select();
+        try
+        {
+            // Obtener las entidades
+            var clases = await _repositorio.Select();
+
+            // Mapear a DTOs
+            var clasesDTO = _mapper.Map<List<ClaseDTO>>(clases);
+
+            return Ok(clasesDTO);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, $"Error interno: {ex.Message}");
+        }
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<Clase>> Get(int id)
+    public async Task<ActionResult<ClaseDTO>> Get(int id)
     {
-        Clase? clase = await _repositorio.SelectById(id);
-        if (clase == null)
+        try
         {
-            return NotFound();
+            Clase? clase = await _repositorio.SelectById(id);
+            if (clase == null)
+            {
+                return NotFound($"Clase con ID {id} no encontrada");
+            }
+
+            var claseDTO = _mapper.Map<ClaseDTO>(clase);
+            return Ok(claseDTO);
         }
-        return clase;
+        catch (Exception ex)
+        {
+            return StatusCode(500, $"Error interno: {ex.Message}");
+        }
     }
 
     [HttpGet("GetByAsignatura/{asignaturaId:int}")]
-    public async Task<ActionResult<List<Clase>>> GetByAsignatura(int asignaturaId)
+    public async Task<ActionResult<List<ClaseDTO>>> GetByAsignatura(int asignaturaId)
     {
-        return await _repositorio.SelectByAsignaturaId(asignaturaId);
+        try
+        {
+            var clases = await _repositorio.SelectByAsignaturaId(asignaturaId);
+            var clasesDTO = _mapper.Map<List<ClaseDTO>>(clases);
+            return Ok(clasesDTO);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, $"Error interno: {ex.Message}");
+        }
     }
 
     [HttpGet("GetByProfesor/{profesorId:int}")]
-    public async Task<ActionResult<List<Clase>>> GetByProfesor(int profesorId)
+    public async Task<ActionResult<List<ClaseDTO>>> GetByProfesor(int profesorId)
     {
-        return await _repositorio.SelectByProfesorId(profesorId);
+        try
+        {
+            var clases = await _repositorio.SelectByProfesorId(profesorId);
+            var clasesDTO = _mapper.Map<List<ClaseDTO>>(clases);
+            return Ok(clasesDTO);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, $"Error interno: {ex.Message}");
+        }
     }
 
     [HttpGet("existe/{id:int}")]
     public async Task<ActionResult<bool>> Existe(int id)
     {
-        var existe = await _repositorio.Existe(id);
-        return existe;
+        try
+        {
+            var existe = await _repositorio.Existe(id);
+            return Ok(existe);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, $"Error interno: {ex.Message}");
+        }
     }
 
     [HttpPost]
@@ -60,7 +108,8 @@ public class ClaseController : ControllerBase
         try
         {
             Clase entidad = _mapper.Map<Clase>(entidadDTO);
-            return await _repositorio.Insert(entidad);
+            var id = await _repositorio.Insert(entidad);
+            return Ok(id);
         }
         catch (Exception err)
         {

@@ -4,6 +4,7 @@ namespace ITSCGestionProfesores.Shared.DTO
 {
     public class CrearInscripcionDTO
     {
+
         [Required(ErrorMessage = "La fecha de inscripción es obligatoria")]
         public DateTime FechaInscripcion { get; set; }
 

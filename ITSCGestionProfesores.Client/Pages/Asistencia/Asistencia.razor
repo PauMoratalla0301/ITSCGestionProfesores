@@ -1,0 +1,270 @@
+﻿@page "/asistencia"
+
+@using ITSCGestionProfesores.Client.Services
+@using ITSCGestionProfesores.Shared.DTO
+@inject IClaseService ClaseService
+@inject IAsistenciaService AsistenciaService
+@inject NavigationManager Navigation
+
+<PageTitle>Asistencias</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-clipboard-check me-2"></i>
+                        MÓDULO DE ASISTENCIAS
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <p class="lead">
+                        Gestión completa de asistencias para el sistema académico
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tarjetas de opciones -->
+    <div class="row">
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 border-primary">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-calendar-plus me-2"></i>
+                        Tomar Asistencia
+                    </h5>
+                </div>
+                <div class="card-body text-center">
+                    <div class="mb-3">
+                        <i class="bi bi-check-circle display-4 text-success"></i>
+                    </div>
+                    <p>Registrar asistencia para una clase específica del día.</p>
+                    <button class="btn btn-success" @onclick="IrATomarAsistencia">
+                        <i class="bi bi-plus-circle me-1"></i> Tomar Asistencia
+                    </button>
+                </div>
+                <div class="card-footer">
+                    <small class="text-muted">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Seleccionar clase y marcar alumnos presentes/ausentes
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 border-info">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-list-check me-2"></i>
+                        Ver Asistencias
+                    </h5>
+                </div>
+                <div class="card-body text-center">
+                    <div class="mb-3">
+                        <i class="bi bi-eye display-4 text-info"></i>
+                    </div>
+                    <p>Consultar historial completo de asistencias por clase.</p>
+                    <button class="btn btn-info" @onclick="IrAVerAsistencias">
+                        <i class="bi bi-search me-1"></i> Ver Listado
+                    </button>
+                </div>
+                <div class="card-footer">
+                    <small class="text-muted">
+                        <i class="bi bi-filter me-1"></i>
+                        Filtrar por fecha, asignatura o alumno
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 border-warning">
+                <div class="card-header bg-warning text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-calendar-week me-2"></i>
+                        Clases del Día
+                    </h5>
+                </div>
+                <div class="card-body">
+                    @if (cargandoClases)
+                    {
+                        <div class="text-center">
+                            <div class="spinner-border spinner-border-sm text-warning" role="status"></div>
+                        </div>
+                    }
+                    else if (clasesHoy.Any())
+                    {
+                        <div class="list-group">
+                            @foreach (var clase in clasesHoy)
+                            {
+                                <div class="list-group-item list-group-item-action">
+                                    <div class="d-flex w-100 justify-content-between">
+                                        <h6 class="mb-1">@clase.AsignaturaNombre</h6>
+                                        <small>@clase.HoraInicio.ToString(@"hh\:mm")</small>
+                                    </div>
+                                    <small class="text-muted">
+                                        <i class="bi bi-geo-alt me-1"></i> @clase.Aula
+                                    </small>
+                                    <div class="mt-2">
+                                        <button class="btn btn-sm btn-outline-success"
+                                                @onclick="() => TomarAsistenciaClase(clase.Id)">
+                                            <i class="bi bi-check2 me-1"></i> Asistencia
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center">
+                            <p class="text-muted">No hay clases programadas para hoy</p>
+                            <button class="btn btn-sm btn-outline-primary" @onclick="IrAClases">
+                                <i class="bi bi-calendar me-1"></i> Ver Calendario
+                            </button>
+                        </div>
+                    }
+                </div>
+                <div class="card-footer">
+                    <small class="text-muted">
+                        <i class="bi bi-clock me-1"></i>
+                        @DateTime.Now.ToString("dddd, dd MMMM yyyy")
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Estadísticas rápidas -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-bar-chart me-2"></i>
+                        Resumen de Asistencias
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3">
+                            <div class="card border-success">
+                                <div class="card-body">
+                                    <h2 class="text-success">@estadisticas.Presentes</h2>
+                                    <p class="mb-0">Presentes</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card border-danger">
+                                <div class="card-body">
+                                    <h2 class="text-danger">@estadisticas.Ausentes</h2>
+                                    <p class="mb-0">Ausentes</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card border-warning">
+                                <div class="card-body">
+                                    <h2 class="text-warning">@estadisticas.Justificados</h2>
+                                    <p class="mb-0">Justificados</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card border-info">
+                                <div class="card-body">
+                                    <h2 class="text-info">@estadisticas.TotalClases</h2>
+                                    <p class="mb-0">Clases Totales</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool cargandoClases = true;
+    private List<ClaseDTO> clasesHoy = new();
+
+    private class Estadisticas
+    {
+        public int Presentes { get; set; } = 0;
+        public int Ausentes { get; set; } = 0;
+        public int Justificados { get; set; } = 0;
+        public int TotalClases { get; set; } = 0;
+    }
+
+    private Estadisticas estadisticas = new Estadisticas();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarClasesHoy();
+        await CargarEstadisticas();
+    }
+
+    private async Task CargarClasesHoy()
+    {
+        try
+        {
+            cargandoClases = true;
+            var todasClases = await ClaseService.GetClases();
+            clasesHoy = todasClases
+                .Where(c => c.Fecha.Date == DateTime.Today)
+                .OrderBy(c => c.HoraInicio)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando clases: {ex.Message}");
+        }
+        finally
+        {
+            cargandoClases = false;
+        }
+    }
+
+    private async Task CargarEstadisticas()
+    {
+        // Aquí deberías llamar a tu servicio para obtener estadísticas reales
+        // Por ahora, datos de ejemplo
+        await Task.Delay(100); // Simular carga
+
+        // Ejemplo de datos - reemplazar con llamada real a API
+        estadisticas = new Estadisticas
+        {
+            Presentes = 156,
+            Ausentes = 24,
+            Justificados = 8,
+            TotalClases = 45
+        };
+    }
+
+    private void IrATomarAsistencia()
+    {
+        // Navega al componente de listado de clases para seleccionar
+        Navigation.NavigateTo("/asistencia/tomar");
+    }
+
+    private void IrAVerAsistencias()
+    {
+        Navigation.NavigateTo("/asistencia/ver");
+    }
+
+    private void IrAClases()
+    {
+        Navigation.NavigateTo("/clases");
+    }
+
+    private void TomarAsistenciaClase(int claseId)
+    {
+        Navigation.NavigateTo($"/asistencia/tomaasistencia/{claseId}");
+    }
+}

@@ -1,5 +1,6 @@
 using ITSCGestionProfesores.Client;
 using ITSCGestionProfesores.Client.Services;
+using ITSCGestionProfesores.Client.Servicios;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
@@ -24,7 +25,7 @@ builder.Services.AddScoped<IAsistenciaService, AsistenciaService>();
 builder.Services.AddScoped<IAsignaturaService, AsignaturaService>();
 builder.Services.AddScoped<IEvaluacionService, EvaluacionService>();
 builder.Services.AddScoped<IClaseService, ClaseService>();
-
+builder.Services.AddScoped<IInscripcionServicio, InscripcionServicio>();
 //builder.Services.AddScoped<DialogServicie>(); // Si usas diálogos
 
 await builder.Build().RunAsync();
